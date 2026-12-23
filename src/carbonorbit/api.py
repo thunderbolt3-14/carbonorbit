@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,6 +19,90 @@ def _as_dicts(rows) -> list[dict]:
     return [dict(row) for row in rows]
 
 
+def _fetch_live_feed(base: str) -> dict:
+    """Fetch the three mirror endpoints and normalise them for the dashboard."""
+    status_response = requests.get(f"{base}/status.json", timeout=(3, 8))
+    status_response.raise_for_status()
+    feed_status = status_response.json()
+    positions_response = requests.get(f"{base}/vehicle_positions.json", timeout=(3, 8))
+    positions_response.raise_for_status()
+    feed = positions_response.json()
+    updates_response = requests.get(f"{base}/trip_updates.json", timeout=(3, 8))
+    updates_response.raise_for_status()
+    updates_feed = updates_response.json()
+
+    header = feed.get("header") or {}
+    feed_timestamp = header.get("timestamp") or feed_status.get("feed_time")
+    try:
+        feed_epoch = int(feed_timestamp) if feed_timestamp is not None else None
+        age_seconds = max(0, int(datetime.now(timezone.utc).timestamp()) - feed_epoch) if feed_epoch is not None else None
+        feed_time_utc = datetime.fromtimestamp(feed_epoch, timezone.utc).isoformat().replace("+00:00", "Z") if feed_epoch is not None else None
+    except (TypeError, ValueError, OSError):
+        age_seconds, feed_time_utc = None, None
+
+    buses = []
+    for entity in feed.get("entity", []):
+        vehicle = entity.get("vehicle") or {}
+        position = vehicle.get("position") or {}
+        trip = vehicle.get("trip") or {}
+        if position.get("latitude") is None or position.get("longitude") is None:
+            continue
+        buses.append({
+            "bus_id": (vehicle.get("vehicle") or {}).get("id") or entity.get("id"),
+            "route_id": trip.get("routeId"),
+            "trip_id": trip.get("tripId"),
+            "lat": position["latitude"],
+            "lon": position["longitude"],
+            "bearing": position.get("bearing"),
+            "speed_mps": position.get("speed"),
+            "timestamp_utc": feed_time_utc,
+            "next_stop_id": vehicle.get("stopId"),
+            "current_status": vehicle.get("currentStatus"),
+        })
+    buses.sort(key=lambda bus: (bus.get("route_id") or "", bus.get("bus_id") or ""))
+    predictions = []
+    now_epoch = int(datetime.now(timezone.utc).timestamp())
+    for entity in updates_feed.get("entity", []):
+        update = entity.get("tripUpdate") or {}
+        trip = update.get("trip") or {}
+        vehicle = update.get("vehicle") or {}
+        bus_id = (vehicle.get("id") if isinstance(vehicle, dict) else None) or trip.get("tripId") or entity.get("id")
+        for stop_update in update.get("stopTimeUpdate", []):
+            stop_id = stop_update.get("stopId")
+            arrival = stop_update.get("arrival") or {}
+            departure = stop_update.get("departure") or {}
+            predicted_epoch = arrival.get("time") or departure.get("time")
+            if predicted_epoch is None:
+                continue
+            try:
+                eta_min = (int(predicted_epoch) - now_epoch) / 60
+            except (TypeError, ValueError):
+                continue
+            if eta_min < -2:
+                continue
+            predictions.append({
+                "bus_id": bus_id,
+                "route_id": trip.get("routeId"),
+                "trip_id": trip.get("tripId"),
+                "target_stop_id": stop_id,
+                "predicted_eta_min": max(0, round(eta_min, 1)),
+                "arrival_time_utc": datetime.fromtimestamp(int(predicted_epoch), timezone.utc).isoformat().replace("+00:00", "Z"),
+            })
+    predictions.sort(key=lambda row: (row["predicted_eta_min"], row.get("route_id") or ""))
+    return {
+        "source": "Independent GTFS-Realtime mirror (not an official BMTC feed)",
+        "official": False,
+        "network": feed_status.get("network", "bengaluru"),
+        "feed_time_utc": feed_time_utc,
+        "feed_age_seconds": age_seconds,
+        "stale": age_seconds is None or age_seconds > 120,
+        "reported_vehicle_count": feed_status.get("vehicles"),
+        "reported_trip_update_count": feed_status.get("trip_updates"),
+        "buses": buses,
+        "predictions": predictions,
+    }
+
+
 def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str | Path = "dashboard") -> Flask:
     app = Flask(__name__)
     app.config["DATABASE"] = str(database)
@@ -25,6 +111,11 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
         dashboard_path = Path(__file__).resolve().parents[2] / dashboard_path
     app.config["DASHBOARD_DIR"] = str(dashboard_path.resolve())
     app.config["LIVE_FEED_BASE_URL"] = "https://maps.reclaim.city/bengaluru/rt"
+    # The dashboard polls every 15 seconds; a short cache coalesces clients and
+    # repeated refreshes without hiding the feed age (at most one TTL behind).
+    app.config["LIVE_FEED_CACHE_SECONDS"] = 10.0
+    live_cache: dict = {}
+    live_lock = threading.Lock()
 
     def db() -> sqlite3.Connection:
         if "database" not in g:
@@ -50,16 +141,14 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
     def live_feed():
         """Proxy the independent Bengaluru GTFS-Realtime feed and report freshness."""
         base = app.config["LIVE_FEED_BASE_URL"].rstrip("/")
+        ttl = float(app.config["LIVE_FEED_CACHE_SECONDS"])
+        with live_lock:
+            cached = live_cache.get("payload")
+            cached_at = live_cache.get("fetched_at", 0.0)
+            if cached is not None and ttl > 0 and time.monotonic() - cached_at < ttl:
+                return jsonify(cached)
         try:
-            status_response = requests.get(f"{base}/status.json", timeout=(3, 8))
-            status_response.raise_for_status()
-            feed_status = status_response.json()
-            positions_response = requests.get(f"{base}/vehicle_positions.json", timeout=(3, 8))
-            positions_response.raise_for_status()
-            feed = positions_response.json()
-            updates_response = requests.get(f"{base}/trip_updates.json", timeout=(3, 8))
-            updates_response.raise_for_status()
-            updates_feed = updates_response.json()
+            payload = _fetch_live_feed(base)
         except (requests.RequestException, ValueError) as exc:
             return jsonify({
                 "source": "Independent GTFS-Realtime mirror (not an official BMTC feed)",
@@ -68,77 +157,10 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
                 "message": str(exc),
                 "buses": [],
             }), 502
-
-        header = feed.get("header") or {}
-        feed_timestamp = header.get("timestamp") or feed_status.get("feed_time")
-        try:
-            feed_epoch = int(feed_timestamp) if feed_timestamp is not None else None
-            age_seconds = max(0, int(datetime.now(timezone.utc).timestamp()) - feed_epoch) if feed_epoch is not None else None
-            feed_time_utc = datetime.fromtimestamp(feed_epoch, timezone.utc).isoformat().replace("+00:00", "Z") if feed_epoch is not None else None
-        except (TypeError, ValueError, OSError):
-            age_seconds, feed_time_utc = None, None
-
-        buses = []
-        for entity in feed.get("entity", []):
-            vehicle = entity.get("vehicle") or {}
-            position = vehicle.get("position") or {}
-            trip = vehicle.get("trip") or {}
-            if position.get("latitude") is None or position.get("longitude") is None:
-                continue
-            buses.append({
-                "bus_id": (vehicle.get("vehicle") or {}).get("id") or entity.get("id"),
-                "route_id": trip.get("routeId"),
-                "trip_id": trip.get("tripId"),
-                "lat": position["latitude"],
-                "lon": position["longitude"],
-                "bearing": position.get("bearing"),
-                "speed_mps": position.get("speed"),
-                "timestamp_utc": feed_time_utc,
-                "next_stop_id": vehicle.get("stopId"),
-                "current_status": vehicle.get("currentStatus"),
-            })
-        buses.sort(key=lambda bus: (bus.get("route_id") or "", bus.get("bus_id") or ""))
-        predictions = []
-        now_epoch = int(datetime.now(timezone.utc).timestamp())
-        for entity in updates_feed.get("entity", []):
-            update = entity.get("tripUpdate") or {}
-            trip = update.get("trip") or {}
-            vehicle = update.get("vehicle") or {}
-            bus_id = (vehicle.get("id") if isinstance(vehicle, dict) else None) or trip.get("tripId") or entity.get("id")
-            for stop_update in update.get("stopTimeUpdate", []):
-                stop_id = stop_update.get("stopId")
-                arrival = stop_update.get("arrival") or {}
-                departure = stop_update.get("departure") or {}
-                predicted_epoch = arrival.get("time") or departure.get("time")
-                if predicted_epoch is None:
-                    continue
-                try:
-                    eta_min = (int(predicted_epoch) - now_epoch) / 60
-                except (TypeError, ValueError):
-                    continue
-                if eta_min < -2:
-                    continue
-                predictions.append({
-                    "bus_id": bus_id,
-                    "route_id": trip.get("routeId"),
-                    "trip_id": trip.get("tripId"),
-                    "target_stop_id": stop_id,
-                    "predicted_eta_min": max(0, round(eta_min, 1)),
-                    "arrival_time_utc": datetime.fromtimestamp(int(predicted_epoch), timezone.utc).isoformat().replace("+00:00", "Z"),
-                })
-        predictions.sort(key=lambda row: (row["predicted_eta_min"], row.get("route_id") or ""))
-        return jsonify({
-            "source": "Independent GTFS-Realtime mirror (not an official BMTC feed)",
-            "official": False,
-            "network": feed_status.get("network", "bengaluru"),
-            "feed_time_utc": feed_time_utc,
-            "feed_age_seconds": age_seconds,
-            "stale": age_seconds is None or age_seconds > 120,
-            "reported_vehicle_count": feed_status.get("vehicles"),
-            "reported_trip_update_count": feed_status.get("trip_updates"),
-            "buses": buses,
-            "predictions": predictions,
-        })
+        with live_lock:
+            live_cache["payload"] = payload
+            live_cache["fetched_at"] = time.monotonic()
+        return jsonify(payload)
 
     @app.get("/api/v1/buses")
     def buses():
@@ -146,23 +168,26 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
         route_id = request.args.get("route_id")
         if not run_id:
             return jsonify({"run_id": None, "buses": []})
-        sql = """
+        params: list = [run_id, run_id]
+        route_filter = ""
+        if route_id:
+            route_filter = " AND p.route_id = ?"
+            params.append(route_id)
+        # CROSS JOIN fixes the join order so each bus is looked up by its
+        # indexed (run_id, bus_id, timestamp_utc) key instead of scanning all pings.
+        sql = f"""
           SELECT p.prediction_id, p.bus_id, p.route_id, p.trip_id, p.timestamp_utc,
                  p.lat, p.lon, p.speed_kmh, p.target_stop_id AS next_stop_id,
                  p.distance_to_next_stop_m
-          FROM pings p
-          WHERE p.run_id = ?
-            AND NOT EXISTS (
-              SELECT 1 FROM pings newer
-              WHERE newer.run_id=p.run_id AND newer.bus_id=p.bus_id
-                AND newer.timestamp_utc > p.timestamp_utc
-            )
+          FROM (
+            SELECT bus_id, MAX(timestamp_utc) AS latest_ts
+            FROM pings WHERE run_id = ? GROUP BY bus_id
+          ) latest
+          CROSS JOIN pings p
+            ON p.run_id = ? AND p.bus_id = latest.bus_id AND p.timestamp_utc = latest.latest_ts
+          WHERE 1 = 1{route_filter}
+          ORDER BY p.route_id, p.bus_id
         """
-        params: list = [run_id]
-        if route_id:
-            sql += " AND p.route_id = ?"
-            params.append(route_id)
-        sql += " ORDER BY p.route_id, p.bus_id"
         return jsonify({"run_id": run_id, "buses": _as_dicts(db().execute(sql, params).fetchall())})
 
     @app.get("/api/v1/eta")

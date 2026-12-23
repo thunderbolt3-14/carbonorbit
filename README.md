@@ -43,6 +43,17 @@ selected model unchanged to the robustness runs:
 
     python scripts/carbonorbit.py suite
 
+Check the algorithm on data already stored on disk (no live feed needed):
+
+    python scripts/check_algorithm.py
+
+This trains and scores the ETA models and event detectors on the stored run
+under `data/simulated/88d1eb4fc1efd6c1/normal` and compares the scores with the
+recorded evidence. It prints `result=PASS` and exits `0` when they match. To use
+your own data in the same CSV layout (`pings.csv`, `eta_labels.csv`, and a
+`manifest.json`), run `python scripts/check_algorithm.py --run-dir <folder>
+--expected none`.
+
 Start the local API and dashboard:
 
     python scripts/carbonorbit.py serve
@@ -70,7 +81,7 @@ and current verification limits are recorded in `docs/data_sources.md`.
 ## Status
 Phases 0–4 are complete for the current synthetic proof of concept. The
 corrected normal/noisy-GPS/high-dropout run is reproducible and the merged
-regression suite passed (34 tests).
+regression suite passed (47 tests).
 After correcting event scoring, delay detection reached test F1 0.974 against
 fixed 5-minute truth using validation-selected settings. Bunching could not be
 scored because the configured truth rule produced no positive events. These

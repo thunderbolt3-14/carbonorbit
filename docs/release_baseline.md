@@ -38,7 +38,7 @@ echo '812c7d472ff116024ca1e0a7ff6e28662f762ca09265da8d5c7e9f6241cf8a45  data/raw
 python scripts/carbonorbit.py suite
 ```
 
-The test command should report 34 passing tests for the current baseline. The synthetic suite takes several minutes and writes its run files under `data/simulated/`, evaluation outputs under `results/generated/`, and the local API database at `data/carbonorbit.db`. To open the local dashboard after the suite:
+The test command should report 47 passing tests for the current baseline. The synthetic suite takes several minutes and writes its run files under `data/simulated/`, evaluation outputs under `results/generated/`, and the local API database at `data/carbonorbit.db`. To open the local dashboard after the suite:
 
 ```bash
 python scripts/carbonorbit.py serve --host 127.0.0.1 --port 5000
@@ -52,7 +52,7 @@ For the recorded normal run, the seed is `20261109`, period is 9 November–6 De
 
 ## Recorded verification
 
-- Automated suite: 34 tests passed in a clean Python 3.12.0 environment.
+- Automated suite: 38 tests passed in a clean Python 3.12.0 environment for the recorded baseline; after the later robustness, live-feed, and supplied-data tests were added, 47 tests passed locally on Python 3.14.3.
 - Repeat-run check: normal-run output checksums matched for all 8 generated files; details in `reproducibility_check.json`.
 - Dashboard/API integration: manual populated-dashboard check recorded in `simulation_results.md`.
 - API latency: 50 serial requests per endpoint against the local Flask development server; endpoint p95s were below the 1,000 ms target. This is not production load evidence.

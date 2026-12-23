@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS evaluation_metrics (
 CREATE INDEX IF NOT EXISTS idx_pings_bus_time ON pings(run_id, bus_id, timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_pings_route_time ON pings(run_id, route_id, timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_alerts_type_time ON alerts(run_id, alert_type, timestamp_utc);
+CREATE INDEX IF NOT EXISTS idx_predictions_run_bus ON predictions(run_id, bus_id);
 """
 
 
