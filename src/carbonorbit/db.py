@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS evaluation_metrics (
 CREATE INDEX IF NOT EXISTS idx_pings_bus_time ON pings(run_id, bus_id, timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_pings_route_time ON pings(run_id, route_id, timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_alerts_type_time ON alerts(run_id, alert_type, timestamp_utc);
+CREATE INDEX IF NOT EXISTS idx_predictions_run_bus ON predictions(run_id, bus_id);
 """
 
 
@@ -152,6 +153,20 @@ def ingest_run(database: str | Path, run_dir: str | Path, evaluation_dir: str | 
                             "INSERT OR REPLACE INTO evaluation_metrics VALUES (?, ?, ?, ?, ?, ?)",
                             (run_id, f"eta_{metric_name}", value, "minutes" if metric_name.endswith("_min") else ("percent" if metric_name.endswith("_pct") else "count"), "test", "overall"),
                         )
+                for model_name, model_metrics in metrics.get("test", {}).get("models", {}).items():
+                    for metric_name, value in model_metrics.items():
+                        if isinstance(value, (float, int)):
+                            db.execute(
+                                "INSERT OR REPLACE INTO evaluation_metrics VALUES (?, ?, ?, ?, ?, ?)",
+                                (run_id, f"model_{model_name}_{metric_name}", float(value), "minutes" if metric_name.endswith("_min") else ("percent" if metric_name.endswith("_pct") else "count"), "test_model", model_name),
+                            )
+                for route_id, route_metrics in metrics.get("test", {}).get("selected_model_breakdown", {}).get("route_id", {}).items():
+                    for metric_name, value in route_metrics.items():
+                        if isinstance(value, (float, int)):
+                            db.execute(
+                                "INSERT OR REPLACE INTO evaluation_metrics VALUES (?, ?, ?, ?, ?, ?)",
+                                (run_id, f"route_{route_id}_{metric_name}", float(value), "minutes" if metric_name.endswith("_min") else ("percent" if metric_name.endswith("_pct") else "count"), "test_route", route_id),
+                            )
                 for event_type, summary in metrics.get("events", {}).items():
                     for metric_name in ("precision", "recall", "f1", "true_events", "alerts", "tp", "fp", "fn"):
                         value = summary.get(metric_name)

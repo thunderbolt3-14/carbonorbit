@@ -1,0 +1,440 @@
+{
+  "event_threshold_selection": {
+    "bunching": {
+      "selected_threshold": 0.5,
+      "selection_rule": "highest validation event F1 among settings with positive validation truth; ties prefer the configured default, then the smaller threshold; retain configured default if validation truth is empty",
+      "test_metrics": {
+        "alerts": 55,
+        "f1": 0.9649122807017544,
+        "fn": 4,
+        "fp": 0,
+        "matching_method": "same route/stop within time tolerance",
+        "matching_tolerance_seconds": 30,
+        "precision": 1.0,
+        "recall": 0.9322033898305084,
+        "tp": 55,
+        "true_events": 59
+      },
+      "threshold_type": "bunching_ratio",
+      "validation_metrics": {
+        "alerts": 90,
+        "f1": 0.9565217391304347,
+        "fn": 6,
+        "fp": 2,
+        "matching_method": "same route/stop within time tolerance",
+        "matching_tolerance_seconds": 30,
+        "precision": 0.9777777777777777,
+        "recall": 0.9361702127659575,
+        "tp": 88,
+        "true_events": 94
+      }
+    },
+    "delay": {
+      "selected_threshold": 5.0,
+      "selection_rule": "highest validation event F1 among settings with positive validation truth; ties prefer the configured default, then the smaller threshold; retain configured default if validation truth is empty",
+      "test_metrics": {
+        "alerts": 93,
+        "f1": 0.9945945945945946,
+        "fn": 0,
+        "fp": 1,
+        "matching_method": "same route/trip/service date",
+        "matching_tolerance_seconds": null,
+        "precision": 0.989247311827957,
+        "recall": 1.0,
+        "tp": 92,
+        "true_events": 92
+      },
+      "threshold_type": "delay_minutes",
+      "validation_metrics": {
+        "alerts": 94,
+        "f1": 0.9947089947089947,
+        "fn": 1,
+        "fp": 0,
+        "matching_method": "same route/trip/service date",
+        "matching_tolerance_seconds": null,
+        "precision": 1.0,
+        "recall": 0.9894736842105263,
+        "tp": 94,
+        "true_events": 95
+      }
+    }
+  },
+  "event_threshold_sensitivity": {
+    "bunching_ratio=0.33": {
+      "alerts": 10,
+      "f1": 0.2898550724637681,
+      "fn": 49,
+      "fp": 0,
+      "matching_method": "same route/stop within time tolerance",
+      "matching_tolerance_seconds": 30,
+      "precision": 1.0,
+      "recall": 0.1694915254237288,
+      "tp": 10,
+      "true_events": 59
+    },
+    "bunching_ratio=0.5": {
+      "alerts": 55,
+      "f1": 0.9649122807017544,
+      "fn": 4,
+      "fp": 0,
+      "matching_method": "same route/stop within time tolerance",
+      "matching_tolerance_seconds": 30,
+      "precision": 1.0,
+      "recall": 0.9322033898305084,
+      "tp": 55,
+      "true_events": 59
+    },
+    "bunching_ratio=0.75": {
+      "alerts": 159,
+      "f1": 0.5045871559633027,
+      "fn": 4,
+      "fp": 104,
+      "matching_method": "same route/stop within time tolerance",
+      "matching_tolerance_seconds": 30,
+      "precision": 0.34591194968553457,
+      "recall": 0.9322033898305084,
+      "tp": 55,
+      "true_events": 59
+    },
+    "delay_minutes=10": {
+      "alerts": 88,
+      "f1": 0.9777777777777777,
+      "fn": 4,
+      "fp": 0,
+      "matching_method": "same route/trip/service date",
+      "matching_tolerance_seconds": null,
+      "precision": 1.0,
+      "recall": 0.9565217391304348,
+      "tp": 88,
+      "true_events": 92
+    },
+    "delay_minutes=3": {
+      "alerts": 98,
+      "f1": 0.968421052631579,
+      "fn": 0,
+      "fp": 6,
+      "matching_method": "same route/trip/service date",
+      "matching_tolerance_seconds": null,
+      "precision": 0.9387755102040817,
+      "recall": 1.0,
+      "tp": 92,
+      "true_events": 92
+    },
+    "delay_minutes=5": {
+      "alerts": 93,
+      "f1": 0.9945945945945946,
+      "fn": 0,
+      "fp": 1,
+      "matching_method": "same route/trip/service date",
+      "matching_tolerance_seconds": null,
+      "precision": 0.989247311827957,
+      "recall": 1.0,
+      "tp": 92,
+      "true_events": 92
+    }
+  },
+  "events": {
+    "bunching": {
+      "alerts": 55,
+      "f1": 0.9649122807017544,
+      "fn": 4,
+      "fp": 0,
+      "matching_method": "same route/stop within time tolerance",
+      "matching_tolerance_seconds": 30,
+      "precision": 1.0,
+      "recall": 0.9322033898305084,
+      "tp": 55,
+      "true_events": 59
+    },
+    "delay": {
+      "alerts": 93,
+      "f1": 0.9945945945945946,
+      "fn": 0,
+      "fp": 1,
+      "matching_method": "same route/trip/service date",
+      "matching_tolerance_seconds": null,
+      "precision": 0.989247311827957,
+      "recall": 1.0,
+      "tp": 92,
+      "true_events": 92
+    }
+  },
+  "limitations": [
+    "Synthetic-data-only evaluation; does not validate live BMTC operations.",
+    "Event scores depend on simulator event rules and matching tolerance."
+  ],
+  "run_id": "4a35f7e7c5939f78",
+  "selection": {
+    "best_validation_rmse_min": 3.2881320329953048,
+    "eligible_models": [
+      "RandomForest"
+    ],
+    "rule": "lowest MAE among candidates with RMSE within 5% of best validation RMSE; use stated simplicity order for ties",
+    "selected_model": "RandomForest"
+  },
+  "split": {
+    "test_days": [
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03"
+    ],
+    "train_days": [
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+      "2026-12-24"
+    ],
+    "validation_days": [
+      "2026-12-25",
+      "2026-12-26",
+      "2026-12-27",
+      "2026-12-28",
+      "2026-12-29"
+    ]
+  },
+  "test": {
+    "models": {
+      "GradientBoosting": {
+        "count": 21085,
+        "mae_min": 0.6751568297887621,
+        "median_absolute_error_min": 0.14551148538197411,
+        "p90_absolute_error_min": 0.6777773839418753,
+        "rmse_min": 2.901259088753989,
+        "within_2min_pct": 96.07303770452928
+      },
+      "HistoricalMean": {
+        "count": 21085,
+        "mae_min": 1.4804502078769102,
+        "median_absolute_error_min": 0.7296312944162437,
+        "p90_absolute_error_min": 2.967863983383993,
+        "rmse_min": 3.3405535721575594,
+        "within_2min_pct": 84.4154612283614
+      },
+      "MovingSpeed": {
+        "count": 21085,
+        "mae_min": 0.7547117604570096,
+        "median_absolute_error_min": 0.17083751299060235,
+        "p90_absolute_error_min": 1.0290583210111006,
+        "rmse_min": 2.9379496371955347,
+        "within_2min_pct": 95.32368982689115
+      },
+      "RandomForest": {
+        "count": 21085,
+        "mae_min": 0.837190035594185,
+        "median_absolute_error_min": 0.15758474251719023,
+        "p90_absolute_error_min": 1.4262160821848096,
+        "rmse_min": 2.9420703808106783,
+        "within_2min_pct": 91.76665876215318
+      },
+      "Ridge": {
+        "count": 21085,
+        "mae_min": 1.112193888036496,
+        "median_absolute_error_min": 0.6522681091138915,
+        "p90_absolute_error_min": 1.5651949717059308,
+        "rmse_min": 2.836934618172396,
+        "within_2min_pct": 95.32843253497747
+      }
+    },
+    "selected_model": "RandomForest",
+    "selected_model_breakdown": {
+      "hour_local": {
+        "10": {
+          "count": 1382,
+          "mae_min": 2.249960596082118,
+          "median_absolute_error_min": 0.20647364041192007,
+          "p90_absolute_error_min": 6.460681092074467,
+          "rmse_min": 6.471812521139668,
+          "within_2min_pct": 84.58755426917511
+        },
+        "11": {
+          "count": 1496,
+          "mae_min": 0.923637698480589,
+          "median_absolute_error_min": 0.2503961736467223,
+          "p90_absolute_error_min": 2.4646160554084213,
+          "rmse_min": 2.076545492546635,
+          "within_2min_pct": 87.16577540106952
+        },
+        "12": {
+          "count": 1776,
+          "mae_min": 0.21517149560740426,
+          "median_absolute_error_min": 0.11546581842897796,
+          "p90_absolute_error_min": 0.4232857775370076,
+          "rmse_min": 0.5714271100052454,
+          "within_2min_pct": 99.26801801801803
+        },
+        "13": {
+          "count": 983,
+          "mae_min": 0.13167595873240065,
+          "median_absolute_error_min": 0.08619169963346907,
+          "p90_absolute_error_min": 0.30276387062154225,
+          "rmse_min": 0.19874729736988872,
+          "within_2min_pct": 100.0
+        },
+        "14": {
+          "count": 1464,
+          "mae_min": 0.181679199517601,
+          "median_absolute_error_min": 0.09874106829605364,
+          "p90_absolute_error_min": 0.3902019176090247,
+          "rmse_min": 0.42813834524745953,
+          "within_2min_pct": 99.59016393442623
+        },
+        "15": {
+          "count": 1939,
+          "mae_min": 0.2191189429976395,
+          "median_absolute_error_min": 0.10639561616132598,
+          "p90_absolute_error_min": 0.37593033728120856,
+          "rmse_min": 0.8242394043057665,
+          "within_2min_pct": 99.17483238782879
+        },
+        "16": {
+          "count": 1906,
+          "mae_min": 0.41922435177458095,
+          "median_absolute_error_min": 0.18896803737814374,
+          "p90_absolute_error_min": 0.6641221445280726,
+          "rmse_min": 1.1261841015347933,
+          "within_2min_pct": 97.2193074501574
+        },
+        "17": {
+          "count": 1639,
+          "mae_min": 0.1559901840458115,
+          "median_absolute_error_min": 0.1051995183843002,
+          "p90_absolute_error_min": 0.34022887011131236,
+          "rmse_min": 0.23337152961545424,
+          "within_2min_pct": 100.0
+        },
+        "18": {
+          "count": 965,
+          "mae_min": 0.2490108132495638,
+          "median_absolute_error_min": 0.10278864332672089,
+          "p90_absolute_error_min": 0.37267837094282774,
+          "rmse_min": 0.7904981240833522,
+          "within_2min_pct": 98.03108808290155
+        },
+        "19": {
+          "count": 346,
+          "mae_min": 0.2586759463694781,
+          "median_absolute_error_min": 0.14624483579826575,
+          "p90_absolute_error_min": 0.6502635631299627,
+          "rmse_min": 0.3947997136707575,
+          "within_2min_pct": 99.71098265895954
+        },
+        "6": {
+          "count": 642,
+          "mae_min": 5.401364471658175,
+          "median_absolute_error_min": 1.9486611765202788,
+          "p90_absolute_error_min": 16.70663865702357,
+          "rmse_min": 9.238925857890054,
+          "within_2min_pct": 50.155763239875384
+        },
+        "7": {
+          "count": 1686,
+          "mae_min": 1.8640194350778494,
+          "median_absolute_error_min": 0.483268658478344,
+          "p90_absolute_error_min": 3.9752331478422973,
+          "rmse_min": 4.461045564564077,
+          "within_2min_pct": 76.15658362989323
+        },
+        "8": {
+          "count": 3135,
+          "mae_min": 1.091361757019688,
+          "median_absolute_error_min": 0.20592457919209672,
+          "p90_absolute_error_min": 3.095503815965166,
+          "rmse_min": 2.7528956069454344,
+          "within_2min_pct": 84.84848484848484
+        },
+        "9": {
+          "count": 1726,
+          "mae_min": 0.31412145575111683,
+          "median_absolute_error_min": 0.1647140703240065,
+          "p90_absolute_error_min": 0.6961940751854443,
+          "rmse_min": 0.6336839938862472,
+          "within_2min_pct": 98.4936268829664
+        }
+      },
+      "route_id": {
+        "BMTC:6f4d45186ddd": {
+          "count": 419,
+          "mae_min": 0.3405216619693699,
+          "median_absolute_error_min": 0.17888112315683546,
+          "p90_absolute_error_min": 0.5806366039162421,
+          "rmse_min": 0.7933940308382847,
+          "within_2min_pct": 97.61336515513126
+        },
+        "BMTC:b202977c0fc0": {
+          "count": 17868,
+          "mae_min": 0.7158714319097662,
+          "median_absolute_error_min": 0.13907026520263,
+          "p90_absolute_error_min": 0.7610361599663925,
+          "rmse_min": 2.9086835948229517,
+          "within_2min_pct": 94.57689724647415
+        },
+        "BMTC:dd9ea3794c96": {
+          "count": 2798,
+          "mae_min": 1.686305424865807,
+          "median_absolute_error_min": 0.48793409615223493,
+          "p90_absolute_error_min": 4.0060388537573886,
+          "rmse_min": 3.3324377577748767,
+          "within_2min_pct": 72.94496068620442
+        }
+      }
+    }
+  },
+  "validation_models": {
+    "GradientBoosting": {
+      "count": 20862,
+      "mae_min": 0.9186580051040595,
+      "median_absolute_error_min": 0.1484184042448809,
+      "p90_absolute_error_min": 0.876449287560898,
+      "rmse_min": 3.7338603720822787,
+      "within_2min_pct": 94.85188380788036
+    },
+    "HistoricalMean": {
+      "count": 20862,
+      "mae_min": 1.5962450033053774,
+      "median_absolute_error_min": 0.7253363180894309,
+      "p90_absolute_error_min": 3.006693739224212,
+      "rmse_min": 3.782351792618162,
+      "within_2min_pct": 84.709040360464
+    },
+    "MovingSpeed": {
+      "count": 20862,
+      "mae_min": 0.9974089615756492,
+      "median_absolute_error_min": 0.1809041889842885,
+      "p90_absolute_error_min": 1.1704637354516758,
+      "rmse_min": 3.7771876309256136,
+      "within_2min_pct": 93.90758316556418
+    },
+    "RandomForest": {
+      "count": 20862,
+      "mae_min": 0.9424809570074134,
+      "median_absolute_error_min": 0.15778048962887103,
+      "p90_absolute_error_min": 1.3107743483838308,
+      "rmse_min": 3.2881320329953048,
+      "within_2min_pct": 91.70741060301026
+    },
+    "Ridge": {
+      "count": 20862,
+      "mae_min": 1.2904147867060698,
+      "median_absolute_error_min": 0.626129487490402,
+      "p90_absolute_error_min": 1.5269847996761525,
+      "rmse_min": 3.6127910151359797,
+      "within_2min_pct": 93.8500623142556
+    }
+  }
+}

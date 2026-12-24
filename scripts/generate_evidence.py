@@ -174,11 +174,12 @@ def make_figures(route_table: pd.DataFrame, hour_table: pd.DataFrame, sensitivit
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--scenario", default="normal")
     parser.add_argument("--output-dir", default=None)
     args = parser.parse_args()
     run_id = args.run_id
     result_dir = ROOT / "results" / "generated" / run_id
-    run_dir = ROOT / "data" / "simulated" / run_id / "normal"
+    run_dir = ROOT / "data" / "simulated" / run_id / args.scenario
     out = Path(args.output_dir) if args.output_dir else ROOT / "docs" / "report" / "evidence" / run_id
     if not out.is_absolute():
         out = ROOT / out
@@ -194,7 +195,8 @@ def main() -> int:
     sensitivity.to_csv(out / "event_threshold_sensitivity.csv", index=False)
     shutil.copy2(result_dir / "metrics.json", out / "metrics.json")
     shutil.copy2(run_dir / "manifest.json", out / "run_manifest.json")
-    shutil.copy2(result_dir / "robustness.json", out / "robustness.json")
+    if (result_dir / "robustness.json").is_file():
+        shutil.copy2(result_dir / "robustness.json", out / "robustness.json")
     make_figures(route_table, hour_table, sensitivity, out)
     print(f"evidence_dir={out}")
     print(f"routes={len(route_table)} hours={len(hour_table)} threshold_rows={len(sensitivity)}")

@@ -42,3 +42,14 @@ scenarios:
   high_dropout:
     gps_noise_std_m: 8.0
     ping_dropout_probability: 0.15
+  # Bunching-rich scenario evaluated on a separate held-out period. A delayed
+  # leading trip receives a recovery-prone delay proportional to the scheduled
+  # headway to the next trip on the same route and direction. The frozen truth
+  # rule (headway <= 50% of scheduled) and the 18/5/5 split are unchanged.
+  bunching:
+    seed: 20261207
+    start_date: "2026-12-07"
+    bunching_injection_probability: 0.45
+    bunching_fraction_min: 0.55
+    bunching_fraction_max: 0.80
+    bunching_max_headway_minutes: 60.0
