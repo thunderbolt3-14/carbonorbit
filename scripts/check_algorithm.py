@@ -18,12 +18,22 @@ sys.path.insert(0, str(ROOT / "src"))
 from carbonorbit.analytics import evaluate_run  # noqa: E402
 
 DEFAULT_RUN = "data/simulated/88d1eb4fc1efd6c1/normal"
-DEFAULT_EXPECTED = "docs/report/evidence/88d1eb4fc1efd6c1/metrics.json"
+EVIDENCE_DIR = "docs/report/evidence"
 
 
 def _resolve(path: str | Path) -> Path:
     value = Path(path)
     return value if value.is_absolute() else ROOT / value
+
+
+def _diff(problems: list[str], label: str, expected: dict, actual: dict, metrics: tuple[str, ...], tolerance: float) -> None:
+    for metric in metrics:
+        want = expected.get(metric)
+        got = actual.get(metric)
+        if want is None:
+            continue
+        if got is None or abs(got - want) > tolerance:
+            problems.append(f"{label} {metric}: expected {want}, got {got}")
 
 
 def compare_metrics(actual: dict, expected: dict, tolerance: float = 1e-6) -> list[str]:
@@ -38,37 +48,15 @@ def compare_metrics(actual: dict, expected: dict, tolerance: float = 1e-6) -> li
         if name not in actual_models:
             problems.append(f"model {name}: missing from check output")
             continue
-        for metric in ("count", "mae_min", "rmse_min", "within_2min_pct"):
-            want = values.get(metric)
-            got = actual_models[name].get(metric)
-            if want is None:
-                continue
-            if got is None or abs(got - want) > tolerance:
-                problems.append(f"model {name} {metric}: expected {want}, got {got}")
+        _diff(problems, f"model {name}", values, actual_models[name], ("count", "mae_min", "rmse_min", "within_2min_pct"), tolerance)
     for event_type, values in expected.get("events", {}).items():
-        actual_events = actual.get("events", {}).get(event_type, {})
-        for metric in ("true_events", "alerts", "tp", "fp", "fn", "precision", "recall", "f1"):
-            want = values.get(metric)
-            got = actual_events.get(metric)
-            if want is None:
-                continue
-            if got is None or abs(got - want) > tolerance:
-                problems.append(f"event {event_type} {metric}: expected {want}, got {got}")
+        _diff(problems, f"event {event_type}", values, actual.get("events", {}).get(event_type, {}), ("true_events", "alerts", "tp", "fp", "fn", "precision", "recall", "f1"), tolerance)
     expected_selection = expected.get("event_threshold_selection", {})
     actual_selection = actual.get("event_threshold_selection", {})
     for event_type, values in expected_selection.items():
         got_selection = actual_selection.get(event_type, {})
-        want_threshold = values.get("selected_threshold")
-        got_threshold = got_selection.get("selected_threshold")
-        if want_threshold is not None and (got_threshold is None or abs(got_threshold - want_threshold) > tolerance):
-            problems.append(f"event {event_type} selected threshold: expected {want_threshold}, got {got_threshold}")
-        for metric in ("tp", "fp", "fn", "precision", "recall", "f1"):
-            want = values.get("test_metrics", {}).get(metric)
-            got = got_selection.get("test_metrics", {}).get(metric)
-            if want is None:
-                continue
-            if got is None or abs(got - want) > tolerance:
-                problems.append(f"event {event_type} selected-threshold {metric}: expected {want}, got {got}")
+        _diff(problems, f"event {event_type} selected threshold", values, got_selection, ("selected_threshold",), tolerance)
+        _diff(problems, f"event {event_type} selected-threshold", values.get("test_metrics", {}), got_selection.get("test_metrics", {}), ("tp", "fp", "fn", "precision", "recall", "f1"), tolerance)
     return problems
 
 
@@ -81,8 +69,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--expected",
-        default=DEFAULT_EXPECTED,
-        help="Recorded metrics.json to compare with; use 'none' to only print the scores",
+        default=None,
+        help="Recorded metrics.json to compare with; use 'none' to skip. By default the evidence file for the run ID is used when it exists",
     )
     parser.add_argument("--output-dir", default=None, help="Keep evaluation outputs here instead of a temporary folder")
     parser.add_argument("--tolerance", type=float, default=1e-6)
@@ -137,10 +125,10 @@ def main() -> int:
                     f"FP {scored.get('fp')}, FN {scored.get('fn')}, true_events {scored.get('true_events')}"
                 )
 
-        if args.expected.lower() == "none":
+        if args.expected is not None and args.expected.lower() == "none":
             print("comparison=skipped")
             return 0
-        expected_path = _resolve(args.expected)
+        expected_path = _resolve(args.expected) if args.expected else _resolve(f"{EVIDENCE_DIR}/{actual.get('run_id')}/metrics.json")
         if not expected_path.is_file():
             print(f"comparison=skipped (no recorded metrics at {expected_path})")
             return 0

@@ -40,6 +40,11 @@ def test_saved_normal_model_is_applied_unchanged():
     assert list(prediction) == [7.5, 7.5]
 
 
+def test_stale_saved_model_is_ignored_for_baseline_selection():
+    historical = _predict_selected("HistoricalMean", ConstantModel(), Path("eta_model.joblib"), frame(), frame())
+    assert list(historical) == [0.75, 0.75]
+
+
 def test_baseline_selected_models_need_no_saved_file():
     historical = _predict_selected("HistoricalMean", None, Path("eta_model.joblib"), frame(), frame())
     assert list(historical) == [0.75, 0.75]

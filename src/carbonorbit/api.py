@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 import time
@@ -114,6 +115,7 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
     # The dashboard polls every 15 seconds; a short cache coalesces clients and
     # repeated refreshes without hiding the feed age (at most one TTL behind).
     app.config["LIVE_FEED_CACHE_SECONDS"] = 10.0
+    app.config["ROUTE_SHAPES_PATH"] = str(dashboard_path / "routes.json")
     live_cache: dict = {}
     live_lock = threading.Lock()
 
@@ -149,7 +151,7 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
                 return jsonify(cached)
         try:
             payload = _fetch_live_feed(base)
-        except (requests.RequestException, ValueError) as exc:
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
             return jsonify({
                 "source": "Independent GTFS-Realtime mirror (not an official BMTC feed)",
                 "official": False,
@@ -162,6 +164,65 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
             live_cache["fetched_at"] = time.monotonic()
         return jsonify(payload)
 
+    @app.get("/api/v1/routes")
+    def routes():
+        """Return precomputed simplified route shapes for the dashboard map."""
+        try:
+            payload = json.loads(Path(app.config["ROUTE_SHAPES_PATH"]).read_text(encoding="utf-8"))
+            if not isinstance(payload, dict) or not isinstance(payload.get("routes"), list):
+                raise ValueError("invalid route shape file")
+            return jsonify(payload)
+        except (OSError, ValueError, json.JSONDecodeError):
+            return jsonify({"available": False, "routes": []})
+
+    @app.get("/api/v1/evaluation")
+    def evaluation():
+        """Return the stored test model comparison, events, and route breakdown."""
+        run_id = latest_run_id(db())
+        if not run_id:
+            return jsonify({"run_id": None, "selected_model": None, "models": [], "routes": [], "events": {}, "thresholds": {}})
+        rows = db().execute(
+            "SELECT metric_name, metric_value, partition_name, group_key FROM evaluation_metrics WHERE run_id=?",
+            (run_id,),
+        ).fetchall()
+        model_row = db().execute(
+            "SELECT model_name FROM predictions WHERE run_id=? LIMIT 1", (run_id,)
+        ).fetchone()
+        selected_model = model_row["model_name"] if model_row else None
+        by_name = {row["metric_name"]: row["metric_value"] for row in rows}
+        models: dict[str, dict] = {}
+        routes: dict[str, dict] = {}
+        for row in rows:
+            name = row["metric_name"]
+            if row["partition_name"] == "test_model" and name.startswith("model_"):
+                prefix = f"model_{row['group_key']}_"
+                if name.startswith(prefix):
+                    models.setdefault(row["group_key"], {})[name[len(prefix):]] = row["metric_value"]
+            elif row["partition_name"] == "test_route" and name.startswith("route_"):
+                prefix = f"route_{row['group_key']}_"
+                if name.startswith(prefix):
+                    routes.setdefault(row["group_key"], {})[name[len(prefix):]] = row["metric_value"]
+        events = {}
+        thresholds = {}
+        for event_type in ("delay", "bunching"):
+            summary = {}
+            for metric in ("precision", "recall", "f1", "true_events", "alerts", "tp", "fp", "fn"):
+                value = by_name.get(f"{event_type}_selected_{metric}")
+                if value is not None:
+                    summary[metric] = value
+            events[event_type] = summary
+            threshold = by_name.get(f"{event_type}_selected_threshold")
+            if threshold is not None:
+                thresholds[event_type] = {"selected_threshold": threshold}
+        return jsonify({
+            "run_id": run_id,
+            "selected_model": selected_model,
+            "models": [{"model": name, **values} for name, values in sorted(models.items(), key=lambda item: item[1].get("mae_min", 0.0))],
+            "routes": [{"route_id": route_id, **values} for route_id, values in sorted(routes.items())],
+            "events": events,
+            "thresholds": thresholds,
+        })
+
     @app.get("/api/v1/buses")
     def buses():
         run_id = latest_run_id(db())
@@ -169,9 +230,9 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
         if not run_id:
             return jsonify({"run_id": None, "buses": []})
         params: list = [run_id, run_id]
-        route_filter = ""
+        where = ""
         if route_id:
-            route_filter = " AND p.route_id = ?"
+            where = "WHERE p.route_id = ?"
             params.append(route_id)
         # CROSS JOIN fixes the join order so each bus is looked up by its
         # indexed (run_id, bus_id, timestamp_utc) key instead of scanning all pings.
@@ -185,7 +246,7 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
           ) latest
           CROSS JOIN pings p
             ON p.run_id = ? AND p.bus_id = latest.bus_id AND p.timestamp_utc = latest.latest_ts
-          WHERE 1 = 1{route_filter}
+          {where}
           ORDER BY p.route_id, p.bus_id
         """
         return jsonify({"run_id": run_id, "buses": _as_dicts(db().execute(sql, params).fetchall())})
@@ -239,7 +300,21 @@ def create_app(database: str | Path = "data/carbonorbit.db", dashboard_dir: str 
             "SELECT metric_name, metric_value, unit, partition_name, group_key FROM evaluation_metrics WHERE run_id=? ORDER BY metric_name",
             (run_id,),
         ).fetchall()
-        return jsonify({"run_id": run_id, "metrics": {row["metric_name"]: {"value": row["metric_value"], "unit": row["unit"], "partition": row["partition_name"], "group": row["group_key"]} for row in rows}})
+        run_row = db().execute(
+            "SELECT created_at, config_json, simulator_version, gtfs_revision FROM runs WHERE run_id=?", (run_id,)
+        ).fetchone()
+        try:
+            run_config = json.loads(run_row["config_json"]) if run_row else {}
+        except (TypeError, ValueError):
+            run_config = {}
+        run_info = {
+            "run_id": run_id,
+            "created_at": run_row["created_at"] if run_row else None,
+            "simulator_version": run_row["simulator_version"] if run_row else None,
+            "gtfs_revision": run_row["gtfs_revision"] if run_row else None,
+            **(run_config if isinstance(run_config, dict) else {}),
+        }
+        return jsonify({"run_id": run_id, "run": run_info, "metrics": {row["metric_name"]: {"value": row["metric_value"], "unit": row["unit"], "partition": row["partition_name"], "group": row["group_key"]} for row in rows}})
 
     @app.post("/api/v1/emissions/scenario")
     def emissions():

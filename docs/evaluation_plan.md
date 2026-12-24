@@ -135,6 +135,12 @@ The proposed numeric event rules and H4 F1 target require team review before fre
 
 An implementation audit found that the original sensitivity sweep regenerated both truth labels and detector alerts at each candidate threshold. That made F1 values across thresholds incomparable and could select a detector against a moving event definition. The implementation now fixes truth labels at the configured rules (delay >=5 minutes; bunching <=50% of scheduled headway) and varies only the detector threshold. Validation selection uses this fixed truth; test rows are descriptive only. If validation contains no positive events, the configured default is retained and the result is treated as uninformative rather than optimizing an all-negative score. Existing pre-correction event sensitivity values and selected thresholds must not be cited; regenerate them with the corrected implementation. The frozen label definitions are unchanged.
 
+### Dated amendment — 24 December 2026: bunching-rich scenario on a separate held-out period
+
+The team-approved method above stays frozen. The original run `88d1eb4fc1efd6c1` remains unchanged, and its test days are not reused for tuning. Because the frozen 50% bunching truth rule produced no positive events in that run, a separate synthetic scenario named `bunching` was added to test bunching detection without changing the label rule, thresholds, model ladder, selection rule, or split sizes.
+
+The scenario uses a new seed (`20261207`) and a new 28-day period (7 December 2026 to 3 January 2027), split chronologically 18/5/5 days (train 7–24 December, validation 25–29 December, test 30 December–3 January). It injects a recovery-prone delay on some leading trips, proportional to the scheduled headway to the next trip on the same route and direction (45% of eligible pairs, delay 55–80% of a scheduled headway of at most 60 minutes). The truth definition remains headway <= 50% of scheduled headway; detector thresholds are still selected on validation only. Results from this scenario are reported separately from the original run and remain synthetic-only evidence.
+
 ## 8. Emissions scenario method (Rahul Velpuri)
 
 The emissions component is a scenario calculator, not an observed impact measurement. Keep the ETA-model evaluation separate from the emissions calculation: better information may support a modal-shift scenario, but the project does not directly measure that travelers changed modes.

@@ -1,23 +1,36 @@
-# Dashboard Wireframe
+# Dashboard Design
 
-**Status:** Initial implementation layout; all live values are simulated/project artifacts.
+**Status:** Implemented in `dashboard/index.html`; live values are independent community data or simulated artifacts, never official BMTC data.
 
 ```text
-┌ carbonOrbit | SIMULATED SERVICE | run id | updated at ─────────────┐
-│ Route filter [all ▼]   Day [date]   Scenario [normal ▼] [Refresh] │
-├──────────────────────────────────────┬───────────────────────────┤
-│ Route view                           │ Service summary           │
-│ bus markers + route line             │ active buses / alerts     │
-│ click marker → bus / ETA / next stop │ mean ETA / model name     │
-├──────────────────────────────────────┴───────────────────────────┤
-│ Alerts: timestamp | route | type | bus(es) | severity | status   │
-├──────────────────────────────────────────────────────────────────┤
-│ Evaluation (offline): MAE / RMSE | event precision/recall/F1      │
-│ Scenario emissions: assumptions and factors shown beside result  │
-└──────────────────────────────────────────────────────────────────┘
+┌ CarbonOrbit logo | Transit Operations Dashboard | [Live feed][Simulator] | status ● ┐
+├──────────┬───────────────────────────────────────────────────────────────────────┤
+│ Overview │ Route [all ▼] [Refresh now]                         status text       │
+│ Map      ├───────────────────────────────────────────────────────────────────────┤
+│ Alerts   │ KPI cards: active buses | alerts/updates | ETA MAE | freshness | model │
+│ Analytics│                                                                       │
+│ Scenarios├───────────────────────────────────────────────┬───────────────────────┤
+│          │ Interactive Bengaluru map                     │ Selected vehicle      │
+│          │ OSM tiles + route shapes + clickable buses    │ route, next stop, ETA │
+│          ├───────────────────────────┬───────────────────┴───────────────────────┤
+│          │ ETA performance bars      │ Reliability cards (delay / bunching F1)   │
+│          │ ETA error by route bars   │ Latest ETA predictions table              │
+│          ├───────────────────────────┴───────────────────────────────────────────┤
+│          │ Alerts table with severity colour coding                              │
+│          ├───────────────────────────────────────────────────────────────────────┤
+│          │ Emissions scenario form, assumptions, boundary and result              │
+└──────────┴───────────────────────────────────────────────────────────────────────┘
 ```
 
-## Display rules
+## Interaction and display rules
+
+- Top-bar tabs switch between **Live feed** (independent GTFS-Realtime mirror, not official BMTC) and **Simulator** (stored synthetic run). The source badge and status text always state which source is active.
+- The map supports drag-pan, zoom buttons and wheel zoom. OSM tiles load when the browser has network access; route shapes and bus markers render without tiles when offline. Clicking a bus marker or ETA row opens the vehicle detail panel.
+- KPI cards show active buses, current alerts or feed trip updates, held-out ETA MAE, source freshness, and the selected model. Simulator freshness is the age of the latest stored ping; it is not live service.
+- Charts use stored evaluation rows from `/api/v1/evaluation`; bunching is shown as not scorable when the run has zero positive truth events.
+- The emissions panel calls `POST /api/v1/emissions/scenario`. No factors are prefilled; missing factors or mismatched boundaries are rejected. Results are labelled as scenarios, not observed reductions.
+
+## Display rules (unchanged)
 
 - Persistent label: **Simulated data — not live BMTC tracking**.
 - Omit empty ETA or alert estimates; do not substitute ground-truth labels.

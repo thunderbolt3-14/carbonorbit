@@ -1,6 +1,6 @@
 # Reproducibility and release baseline
 
-**Prepared:** 21 November 2026. **Current repository baseline:** `main` at `79f8b3a`; PRs #24, #25, and #26 are merged. **Evaluation run:** `88d1eb4fc1efd6c1`. **Run evidence:** [`report/evidence/88d1eb4fc1efd6c1/`](report/evidence/88d1eb4fc1efd6c1/).
+**Prepared:** 21 November 2026; updated 24 December 2026. **Evaluation runs:** `88d1eb4fc1efd6c1` (normal/noisy/high-dropout baseline) and `4a35f7e7c5939f78` (bunching-rich scenario on a new held-out split). **Run evidence:** [`report/evidence/88d1eb4fc1efd6c1/`](report/evidence/88d1eb4fc1efd6c1/) and [`report/evidence/4a35f7e7c5939f78/`](report/evidence/4a35f7e7c5939f78/).
 
 This documents a reviewable baseline for the synthetic proof of concept. It is not a release tag. The recorded evaluation used the simulator and analysis implementation included in the run evidence's commit history; later main commits correct event scoring and associated report files. All current project PRs are merged. A project owner can decide whether to tag the synthetic prototype after reviewing the report and evidence. A tag must not imply live-service validation.
 
@@ -38,7 +38,7 @@ echo '812c7d472ff116024ca1e0a7ff6e28662f762ca09265da8d5c7e9f6241cf8a45  data/raw
 python scripts/carbonorbit.py suite
 ```
 
-The test command should report 47 passing tests for the current baseline. The synthetic suite takes several minutes and writes its run files under `data/simulated/`, evaluation outputs under `results/generated/`, and the local API database at `data/carbonorbit.db`. To open the local dashboard after the suite:
+The test command should report 50 passing tests for the current baseline. The synthetic suite takes several minutes and writes its run files under `data/simulated/`, evaluation outputs under `results/generated/`, and the local API database at `data/carbonorbit.db`. To reproduce the separate bunching-rich scenario on its new held-out period, run `python scripts/carbonorbit.py bunching` and then `python scripts/generate_evidence.py --run-id 4a35f7e7c5939f78 --scenario bunching`. To open the local dashboard after the suite:
 
 ```bash
 python scripts/carbonorbit.py serve --host 127.0.0.1 --port 5000
@@ -52,7 +52,8 @@ For the recorded normal run, the seed is `20261109`, period is 9 November–6 De
 
 ## Recorded verification
 
-- Automated suite: 38 tests passed in a clean Python 3.12.0 environment for the recorded baseline; after the later robustness, live-feed, and supplied-data tests were added, 47 tests passed locally on Python 3.14.3.
+- Automated suite: 38 tests passed in a clean Python 3.12.0 environment for the recorded baseline; after the later robustness, live-feed, supplied-data, bunching, and dashboard/API tests were added, 50 tests passed locally on Python 3.14.3.
+- Bunching-rich scenario: run `4a35f7e7c5939f78` on 7 December 2026–3 January 2027; 94 validation and 59 test bunching truth events; test bunching F1 0.965 and delay F1 0.995 at validation-selected thresholds. This is a synthetic perturbation, not observed bunching prevalence.
 - Repeat-run check: normal-run output checksums matched for all 8 generated files; details in `reproducibility_check.json`.
 - Dashboard/API integration: manual populated-dashboard check recorded in `simulation_results.md`.
 - API latency: 50 serial requests per endpoint against the local Flask development server; endpoint p95s were below the 1,000 ms target. This is not production load evidence.

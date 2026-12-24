@@ -12,12 +12,12 @@ from .analytics import _event_match_metrics, _feature_frame, _historical_predict
 
 def _predict_selected(selected: str, model, model_path: Path, train_validation: pd.DataFrame, target: pd.DataFrame):
     """Apply the selected normal-run model; never substitute a different model."""
-    if model is not None:
-        return model.predict(_feature_frame(target))
     if selected == "HistoricalMean":
         return _historical_predict(train_validation, target)
     if selected == "MovingSpeed":
         return _speed_predict(train_validation, target)
+    if model is not None:
+        return model.predict(_feature_frame(target))
     raise FileNotFoundError(
         f"Selected model {selected!r} needs the saved model file at {model_path}; run evaluate first"
     )
@@ -32,7 +32,7 @@ def evaluate_robustness(normal_run: str | Path, variant_runs: list[str | Path], 
     selected = base_metrics["selection"]["selected_model"]
     model_path = metrics_path.parent / "eta_model.joblib"
     model = None
-    if model_path.is_file():
+    if model_path.is_file() and selected not in ("HistoricalMean", "MovingSpeed"):
         import joblib
         model = joblib.load(model_path)
     train_validation = pd.concat([train, validation], ignore_index=True)
