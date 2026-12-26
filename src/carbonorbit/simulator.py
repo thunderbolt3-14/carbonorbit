@@ -137,6 +137,24 @@ def simulate(config: dict, scenario_name: str = "normal", output_root: str | Pat
     delay_labels, pings, eta_labels = [], [], []
     stop_truth, stop_observations, quality_log = [], [], []
 
+    bunching_probability = float(settings.get("bunching_injection_probability", 0.0))
+    bunching_fraction_min = float(settings.get("bunching_fraction_min", 0.55))
+    bunching_fraction_max = float(settings.get("bunching_fraction_max", 0.80))
+    bunching_max_headway_seconds = float(settings.get("bunching_max_headway_minutes", 60.0)) * 60
+    trip_headways: dict[str, float] = {}
+    if bunching_probability > 0:
+        grouped_trips: dict[tuple[str, str, str], list[tuple[int, str]]] = defaultdict(list)
+        for candidate in feed.trips:
+            grouped_trips[(candidate.route_id, candidate.direction_id, candidate.service_id)].append(
+                (candidate.stop_times[0].departure_seconds, candidate.trip_id)
+            )
+        for group in grouped_trips.values():
+            group.sort()
+            for first, second in zip(group, group[1:]):
+                headway = second[0] - first[0]
+                if 0 < headway <= bunching_max_headway_seconds:
+                    trip_headways[first[1]] = float(headway)
+
     for service_day in iter_days(start_day, int(settings["days"])):
         active = feed.active_service_ids(service_day)
         for trip in feed.trips:
@@ -154,6 +172,20 @@ def simulate(config: dict, scenario_name: str = "normal", output_root: str | Pat
             if len(stop_times) > 2 and trip_rng.random() < float(settings["delay_injection_probability"]):
                 delay_start = trip_rng.randint(1, len(stop_times) - 1)
                 persistent_delay = trip_rng.uniform(float(settings["delay_minutes_min"]), float(settings["delay_minutes_max"])) * 60
+            if (
+                len(stop_times) > 2
+                and bunching_probability > 0
+                and trip.trip_id in trip_headways
+                and trip_rng.random() < bunching_probability
+            ):
+                # A delayed leader receives a recovery-prone delay proportional
+                # to its scheduled headway so the follower can catch up.
+                bunching_delay = trip_headways[trip.trip_id] * trip_rng.uniform(
+                    bunching_fraction_min, bunching_fraction_max
+                )
+                if bunching_delay > persistent_delay:
+                    delay_start = trip_rng.randint(1, max(1, len(stop_times) // 2))
+                    persistent_delay = bunching_delay
 
             for stop_index, scheduled in enumerate(stop_times):
                 if stop_index > 0:
@@ -317,6 +349,12 @@ def simulate(config: dict, scenario_name: str = "normal", output_root: str | Pat
         "files_sha256": {name: _sha256(root / name) for name in outputs},
         "service_calendar_fallback": not feed.service_calendar and not feed.service_exceptions,
     }
+    if bunching_probability > 0:
+        manifest["bunching_injection"] = {
+            "probability": bunching_probability,
+            "delay_fraction_of_headway": [bunching_fraction_min, bunching_fraction_max],
+            "max_scheduled_headway_minutes": bunching_max_headway_seconds / 60,
+        }
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
     return root
 

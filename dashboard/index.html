@@ -3,150 +3,1245 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>carbonOrbit | Bus Monitor</title>
+  <title>CarbonOrbit | Transit Operations Dashboard</title>
   <style>
-    :root { color-scheme: light; --ink:#172536; --muted:#64748b; --line:#d9e2ec; --panel:#fff; --bg:#f2f6fa; --teal:#087f8c; --amber:#b45309; --red:#b42318; }
-    * { box-sizing:border-box; }
-    body { margin:0; font:15px/1.45 Segoe UI,system-ui,sans-serif; color:var(--ink); background:var(--bg); }
-    header { background:#102a43; color:#fff; padding:18px clamp(16px,4vw,48px); display:flex; justify-content:space-between; align-items:center; gap:16px; }
-    h1 { margin:0; font-size:21px; } header small { color:#cbd5e1; }
-    .badge { background:#ffe8b3; color:#713f12; padding:6px 10px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap; }
-    main { max-width:1440px; margin:0 auto; padding:20px clamp(12px,3vw,36px) 40px; }
-    .controls { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:16px; }
-    label { font-size:12px; color:var(--muted); display:grid; gap:4px; }
-    select,button { font:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:white; color:var(--ink); }
-    button { cursor:pointer; background:var(--teal); color:white; border-color:var(--teal); font-weight:650; }
-    .grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr); gap:16px; }
-    .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; box-shadow:0 1px 2px #102a4310; min-width:0; }
-    h2 { margin:0 0 12px; font-size:16px; } .sub { color:var(--muted); font-size:12px; margin:-6px 0 12px; }
-    .map { width:100%; height:360px; background:linear-gradient(150deg,#f4fbfc,#eef4f8); border-radius:8px; }
-    .bus-dot { fill:var(--teal); stroke:white; stroke-width:3; } .empty { color:var(--muted); padding:28px 8px; text-align:center; }
-    .kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-    .kpi { border:1px solid var(--line); border-radius:9px; padding:12px; } .kpi b { display:block; font-size:22px; margin-top:4px; } .kpi span { font-size:12px; color:var(--muted); }
-    .table-wrap { overflow:auto; } table { width:100%; border-collapse:collapse; font-size:13px; } th,td { padding:9px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; } th { color:var(--muted); font-weight:650; }
-    .tag { font-size:11px; font-weight:700; border-radius:12px; padding:3px 8px; background:#fff2cc; color:var(--amber); } .tag.bunching { background:#fee4e2; color:var(--red); }
-    .wide { grid-column:1/-1; } .foot { color:var(--muted); font-size:12px; margin-top:14px; } #status { margin-left:auto; color:var(--muted); font-size:12px; }
-    @media(max-width:850px) { .grid { grid-template-columns:1fr; } .wide { grid-column:auto; } .map { height:280px; } }
+    :root {
+      color-scheme: light;
+      --ink: #0f1f2e;
+      --muted: #5b6b7c;
+      --line: #dbe4ec;
+      --panel: #ffffff;
+      --bg: #eef3f7;
+      --navy: #0c2338;
+      --teal: #0e7c86;
+      --teal-soft: #e3f4f5;
+      --blue: #2563eb;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b42318;
+      --red-soft: #fee4e2;
+      --green: #16794a;
+      --green-soft: #dcfce7;
+      --shadow: 0 1px 2px rgba(12, 35, 56, .06), 0 8px 24px rgba(12, 35, 56, .05);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    button, input, select { font: inherit; }
+    a { color: inherit; }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; gap: 18px;
+      padding: 12px clamp(14px, 3vw, 32px);
+      background: linear-gradient(100deg, #0a1f33 0%, #10364f 55%, #0d4a55 100%);
+      color: #fff;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand svg { flex: none; }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: .2px; font-weight: 700; }
+    .brand h1 span { color: #7fe3d6; }
+    .brand small { display: block; font-size: 11.5px; color: #b9d0e0; letter-spacing: .4px; text-transform: uppercase; }
+    .mode-tabs {
+      display: flex; gap: 4px; padding: 4px; border-radius: 12px;
+      background: rgba(255, 255, 255, .1); margin-left: auto;
+    }
+    .tab {
+      border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer;
+      background: transparent; color: #cfe1ee; font-weight: 600; white-space: nowrap;
+    }
+    .tab.active { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+    .tab:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid #7fe3d6; outline-offset: 2px;
+    }
+    .source-status {
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+      font-size: 12px; font-weight: 600; color: #dbeafe;
+    }
+    .source-status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex: none; }
+    .dot.ok { background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, .18); }
+    .dot.warn { background: #fbbf24; box-shadow: 0 0 0 4px rgba(251, 191, 36, .18); }
+    .dot.bad { background: #f87171; box-shadow: 0 0 0 4px rgba(248, 113, 113, .18); }
+
+    /* ---------- Shell ---------- */
+    .shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); max-width: 1560px; margin: 0 auto; }
+    .sidebar {
+      position: sticky; top: 62px; align-self: start; height: calc(100vh - 62px);
+      padding: 20px 14px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .nav-title { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); padding: 0 10px 6px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px;
+      text-decoration: none; color: #274156; font-weight: 600; font-size: 13.5px;
+    }
+    .nav-item:hover { background: #e2ebf2; }
+    .nav-item.active { background: #fff; color: var(--teal); box-shadow: var(--shadow); }
+    .nav-item svg { width: 16px; height: 16px; flex: none; }
+    .sidebar-foot {
+      margin-top: auto; padding: 12px; border-radius: 12px; background: #e3edf4;
+      color: #3c5165; font-size: 11.5px; line-height: 1.45;
+    }
+    main { padding: 18px clamp(12px, 2.4vw, 28px) 44px; min-width: 0; }
+
+    /* ---------- Toolbar ---------- */
+    .toolbar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .toolbar label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    select, input {
+      border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
+      background: #fff; color: var(--ink); min-width: 0;
+    }
+    select { max-width: 260px; }
+    .btn {
+      border: 1px solid var(--line); border-radius: 9px; padding: 8px 13px;
+      background: #fff; color: var(--ink); cursor: pointer; font-weight: 600;
+    }
+    .btn:hover { border-color: #b8c7d6; }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.primary:hover { background: #0b6a73; }
+    .btn.icon { padding: 6px 9px; line-height: 1; font-weight: 700; }
+    #status { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+    .warn-text { color: var(--amber); }
+    .bad-text { color: var(--red); }
+
+    /* ---------- Panels & KPIs ---------- */
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px; box-shadow: var(--shadow); min-width: 0;
+    }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
+    .sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 15px; box-shadow: var(--shadow); min-width: 0;
+    }
+    .kpi .kpi-label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+    .kpi .kpi-icon { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal); flex: none; }
+    .kpi .kpi-icon svg { width: 14px; height: 14px; }
+    .kpi b { display: block; font-size: 25px; line-height: 1.15; margin-top: 8px; font-weight: 700; letter-spacing: -.4px; }
+    .kpi b.small { font-size: 16px; margin-top: 12px; }
+    .kpi .kpi-note { margin-top: 4px; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ---------- Map ---------- */
+    .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin-bottom: 16px; }
+    .map-panel { padding-bottom: 12px; }
+    .map-wrap { position: relative; }
+    .map {
+      position: relative; width: 100%; height: 460px; overflow: hidden;
+      border-radius: 11px; border: 1px solid var(--line);
+      background:
+        linear-gradient(rgba(14, 124, 134, .07) 1px, transparent 1px) 0 0 / 44px 44px,
+        linear-gradient(90deg, rgba(14, 124, 134, .07) 1px, transparent 1px) 0 0 / 44px 44px,
+        #eaf1f5;
+      cursor: grab; touch-action: none;
+    }
+    .map.dragging { cursor: grabbing; }
+    #map-tiles, #map-overlay { position: absolute; inset: 0; }
+    #map-tiles { pointer-events: none; }
+    .tile { position: absolute; width: 256px; height: 256px; user-select: none; -webkit-user-drag: none; }
+    #map-overlay { width: 100%; height: 100%; }
+    .route-line { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: .75; pointer-events: none; }
+    .bus-marker { cursor: pointer; }
+    .bus-marker circle.halo { fill: rgba(14, 124, 134, .18); }
+    .bus-marker circle.body { fill: var(--teal); stroke: #fff; stroke-width: 2.5; }
+    .bus-marker.delay circle.body { fill: var(--amber); }
+    .bus-marker.bunching circle.body { fill: var(--red); }
+    .bus-marker.selected circle.body { fill: #0f1f2e; stroke: #7fe3d6; stroke-width: 3; }
+    .bus-marker.bunching.selected circle.body { fill: var(--red); stroke: #0f1f2e; }
+    .map-empty {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; color: var(--muted); font-size: 13px;
+      background: rgba(238, 243, 247, .72); pointer-events: none;
+    }
+    .map-controls { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; z-index: 3; }
+    .map-controls .btn { box-shadow: 0 2px 8px rgba(12, 35, 56, .16); }
+    .map-legend {
+      display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .map-attrib {
+      position: absolute; left: 8px; bottom: 6px; z-index: 3; font-size: 10.5px;
+      background: rgba(255, 255, 255, .82); padding: 2px 6px; border-radius: 6px; color: #475569;
+    }
+    .map-attrib a { color: #334155; }
+
+    /* ---------- Bus detail ---------- */
+    .bus-detail h2 { margin-bottom: 3px; }
+    .detail-empty { color: var(--muted); font-size: 12.5px; padding: 18px 4px; }
+    .detail-card { margin-top: 12px; display: grid; gap: 10px; }
+    .detail-row { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 9px; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+    .detail-row span:first-child { color: var(--muted); }
+    .detail-row span:last-child { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .detail-eta { font-size: 28px; font-weight: 700; color: var(--teal); margin: 2px 0 4px; }
+    .detail-eta small { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+    .pill.teal { background: var(--teal-soft); color: #0b5f68; }
+    .pill.amber { background: var(--amber-soft); color: #92400e; }
+    .pill.red { background: var(--red-soft); color: #991b1b; }
+    .pill.green { background: var(--green-soft); color: #166534; }
+    .pill.gray { background: #eef2f6; color: #475569; }
+
+    /* ---------- Tables ---------- */
+    .table-wrap { overflow: auto; max-height: 360px; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    th { position: sticky; top: 0; background: #f7fafc; color: var(--muted); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; z-index: 1; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr.clickable:hover { background: #f1f8f9; }
+    .empty { color: var(--muted); text-align: center; padding: 26px 10px; }
+    .severity-bar { display: inline-block; width: 3px; height: 16px; border-radius: 2px; margin-right: 7px; vertical-align: middle; background: var(--amber); }
+    .severity-bar.high { background: var(--red); }
+
+    /* ---------- Sections & analytics ---------- */
+    section { scroll-margin-top: 76px; }
+    .panel { margin-bottom: 16px; }
+    .analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .analytics-grid .panel { margin-bottom: 0; }
+    .bar-chart { display: grid; gap: 9px; }
+    .bar-row { display: grid; grid-template-columns: 122px minmax(0, 1fr) 74px; align-items: center; gap: 9px; font-size: 12px; }
+    .bar-row .bar-label { color: #334155; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { height: 10px; border-radius: 999px; background: #edf2f6; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0e7c86, #3aa8b1); }
+    .bar-fill.selected { background: linear-gradient(90deg, #0b5f68, #0e7c86); }
+    .bar-fill.amber { background: linear-gradient(90deg, #b45309, #f59e0b); }
+    .bar-fill.red { background: linear-gradient(90deg, #b42318, #ef4444); }
+    .bar-row .bar-value { text-align: right; font-variant-numeric: tabular-nums; color: #1e293b; font-weight: 600; }
+    .reliability-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .reliability-card { border: 1px solid var(--line); border-radius: 11px; padding: 12px; background: #fbfdfe; }
+    .reliability-card h3 { margin: 0 0 2px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+    .reliability-score { font-size: 26px; font-weight: 700; line-height: 1.2; }
+    .reliability-card small { color: var(--muted); font-size: 11.5px; display: block; margin-top: 4px; }
+    .chart-note { font-size: 11px; color: var(--muted); margin-top: 10px; }
+    .analytics-note { margin-top: 12px; padding: 9px 11px; border-radius: 9px; background: #f1f6fa; color: #40556a; font-size: 11.5px; }
+
+    /* ---------- Scenarios ---------- */
+    .scenario-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+    .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field input, .field select { width: 100%; }
+    .field.full { grid-column: 1 / -1; }
+    .notice { border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; margin-bottom: 12px; }
+    .notice.amber { background: var(--amber-soft); color: #78350f; border: 1px solid #fde68a; }
+    .notice.blue { background: #e8f1fd; color: #1e3a5f; border: 1px solid #c7ddf7; }
+    .notice.red { background: var(--red-soft); color: #7a1f17; border: 1px solid #fecaca; }
+    .result-box { border: 1px solid var(--line); border-radius: 11px; padding: 14px; background: #fbfdfe; min-height: 138px; }
+    .result-box .result-value { font-size: 24px; font-weight: 700; color: var(--teal); }
+    .result-box dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0 0; font-size: 12px; }
+    .result-box dt { color: var(--muted); }
+    .result-box dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .foot { color: var(--muted); font-size: 11.5px; margin: 16px 2px 0; line-height: 1.55; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .map-layout { grid-template-columns: 1fr; }
+      .bus-detail .detail-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 940px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static; height: auto; flex-direction: row; overflow-x: auto;
+        padding: 10px 12px 0; gap: 6px;
+      }
+      .nav-title, .sidebar-foot { display: none; }
+      .nav-item { white-space: nowrap; }
+      .analytics-grid, .scenario-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+      .mode-tabs { margin-left: 0; order: 3; width: 100%; }
+      .tab { flex: 1; }
+      .source-status { margin-left: auto; max-width: 46%; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .map { height: 330px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .reliability-grid { grid-template-columns: 1fr; }
+      .bus-detail .detail-card { grid-template-columns: 1fr; }
+      #status { width: 100%; margin-left: 0; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div><h1>carbonOrbit</h1><small>Bus tracking, ETA and service reliability</small></div>
-    <span class="badge" id="data-badge">LIVE FEED · INDEPENDENT SOURCE</span>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+        <defs>
+          <linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7fe3d6"/><stop offset="1" stop-color="#2dd4bf"/>
+          </linearGradient>
+        </defs>
+        <circle cx="19" cy="19" r="17" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5"/>
+        <ellipse cx="19" cy="19" rx="15" ry="6.5" fill="none" stroke="url(#logo-grad)" stroke-width="2" transform="rotate(-28 19 19)"/>
+        <circle cx="19" cy="19" r="5.5" fill="url(#logo-grad)"/>
+        <circle cx="31.5" cy="11" r="2.6" fill="#fff"/>
+        <circle cx="7" cy="27" r="1.8" fill="#7fe3d6"/>
+      </svg>
+      <div>
+        <h1>Carbon<span>Orbit</span></h1>
+        <small>Transit Operations Dashboard</small>
+      </div>
+    </div>
+    <nav class="mode-tabs" aria-label="Data source">
+      <button class="tab active" id="mode-live" type="button">Live feed</button>
+      <button class="tab" id="mode-sim" type="button">Simulator</button>
+    </nav>
+    <div class="source-status" title="Current data source">
+      <span class="dot warn" id="source-dot"></span>
+      <span id="source-badge">LIVE FEED · INDEPENDENT SOURCE</span>
+    </div>
   </header>
-  <main>
-    <div class="controls">
-      <label>Route<select id="route"><option value="">All routes</option></select></label>
-      <button id="live-mode" type="button">Live feed</button>
-      <button id="sim-mode" type="button">Simulator</button>
-      <button id="refresh">Refresh now</button>
-      <span id="status">Connecting…</span>
-    </div>
-    <div class="grid">
-      <section class="panel">
-        <h2 id="positions-title">Live bus positions</h2><p class="sub" id="positions-sub">Live positions from an independent GTFS-Realtime feed. Not an official BMTC service.</p>
-        <svg id="map" class="map" viewBox="0 0 1000 500" role="img" aria-label="Bus positions"></svg>
-      </section>
-      <section class="panel">
-        <h2 id="summary-title">Live feed status</h2><p class="sub" id="run-id">No feed loaded</p>
-        <div class="kpis">
-          <div class="kpi"><span id="bus-label">Live buses in feed</span><b id="bus-count">—</b></div>
-          <div class="kpi"><span id="alert-label">Live feed alerts</span><b id="alert-count">—</b></div>
-          <div class="kpi"><span>ETA MAE (test)</span><b id="eta-mae">—</b></div>
-          <div class="kpi"><span>Selected model</span><b id="model-name" style="font-size:15px">—</b></div>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Sections">
+      <div class="nav-title">Navigate</div>
+      <a class="nav-item active" href="#overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Overview
+      </a>
+      <a class="nav-item" href="#map-section">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+        Map
+      </a>
+      <a class="nav-item" href="#alerts-section">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+        Alerts
+      </a>
+      <a class="nav-item" href="#analytics-section">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        Analytics
+      </a>
+      <a class="nav-item" href="#scenarios-section">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="9"/></svg>
+        Scenarios
+      </a>
+      <div class="sidebar-foot">
+        Live mode shows an independent community feed, not an official BMTC service.
+        Simulator mode shows stored synthetic artifacts. Evaluation metrics are simulator-specific.
+      </div>
+    </aside>
+
+    <main>
+      <div class="toolbar" id="overview">
+        <label for="route">Route
+          <select id="route"><option value="">All routes</option></select>
+        </label>
+        <button class="btn" id="refresh" type="button">Refresh now</button>
+        <span id="status">Connecting…</span>
+      </div>
+
+      <section class="kpi-grid" aria-label="Key indicators">
+        <div class="kpi">
+          <div class="kpi-label"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21v-3M16 21v-3"/></svg></span><span id="bus-label">Live buses in feed</span></div>
+          <b id="kpi-buses">—</b>
+          <div class="kpi-note" id="kpi-buses-note">Waiting for data</div>
         </div>
-        <p class="foot">Evaluation metrics are simulator-specific. They do not establish live BMTC accuracy.</p>
+        <div class="kpi">
+          <div class="kpi-label"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="alert-label">Feed trip updates</span></div>
+          <b id="kpi-alerts">—</b>
+          <div class="kpi-note" id="kpi-alerts-note">Live feed connector</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>ETA accuracy</div>
+          <b id="kpi-mae">—</b>
+          <div class="kpi-note" id="kpi-mae-note">Test MAE</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg></span>Feed freshness</div>
+          <b id="kpi-fresh">—</b>
+          <div class="kpi-note" id="kpi-fresh-note">Source timestamp</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></span>Selected model</div>
+          <b class="small" id="kpi-model">—</b>
+          <div class="kpi-note" id="kpi-model-note">Validation-selected</div>
+        </div>
       </section>
-      <section class="panel wide">
-        <h2>Alerts</h2><div class="table-wrap"><table><thead><tr><th>Time</th><th>Route</th><th>Type</th><th>Bus</th><th>Stop</th><th>Severity</th><th>Details</th></tr></thead><tbody id="alerts"><tr><td colspan="7" class="empty">No alerts loaded.</td></tr></tbody></table></div>
+
+      <section id="map-section" class="map-layout">
+        <div class="panel map-panel">
+          <div class="panel-head">
+            <div>
+              <h2 id="positions-title">Live bus positions</h2>
+              <p class="sub" id="positions-sub">Live positions from an independent GTFS-Realtime feed. Not an official BMTC service.</p>
+            </div>
+            <span class="pill gray" id="map-count">0 shown</span>
+          </div>
+          <div class="map-wrap">
+            <div class="map" id="map" role="application" aria-label="Interactive map of Bengaluru bus positions">
+              <div id="map-tiles"></div>
+              <svg id="map-overlay" aria-hidden="true"></svg>
+              <div class="map-empty" id="map-empty">No bus positions are currently available.</div>
+              <div class="map-controls">
+                <button class="btn icon" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+                <button class="btn icon" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+                <button class="btn icon" id="zoom-fit" type="button" aria-label="Fit buses" title="Fit to buses">⤢</button>
+              </div>
+              <div class="map-attrib">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+            </div>
+          </div>
+          <div class="map-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#0e7c86"></span>Bus in service</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#b45309"></span>Delay alert</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#b42318"></span>Bunching alert</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#0f1f2e;border:2px solid #7fe3d6"></span>Selected bus</span>
+            <span class="legend-item">Drag to pan · use + / − to zoom</span>
+          </div>
+        </div>
+        <aside class="panel bus-detail" aria-live="polite">
+          <h2>Selected vehicle</h2>
+          <p class="sub">Click a bus on the map or a row in the ETA table.</p>
+          <div id="bus-detail" class="detail-empty">No vehicle selected.</div>
+        </aside>
       </section>
-      <section class="panel wide">
-        <h2>Latest ETA predictions</h2><div class="table-wrap"><table><thead><tr><th>Time</th><th>Route</th><th>Bus</th><th>Next stop</th><th>ETA</th><th>Model</th></tr></thead><tbody id="etas"><tr><td colspan="6" class="empty">No predictions loaded.</td></tr></tbody></table></div>
+
+      <section id="analytics-section" class="analytics-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ETA performance</h2>
+              <p class="sub">Held-out test mean absolute error by candidate model (minutes, lower is better).</p>
+            </div>
+            <span class="pill teal" id="models-pill">—</span>
+          </div>
+          <div class="bar-chart" id="chart-models"><div class="empty">No evaluation data loaded.</div></div>
+          <div class="analytics-note">Evaluation is computed on synthetic held-out days. It does not establish live BMTC accuracy.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Reliability trends</h2>
+              <p class="sub">Delay and bunching detection against simulator labels on the held-out test days.</p>
+            </div>
+            <span class="pill gray" id="events-pill">—</span>
+          </div>
+          <div class="reliability-grid" id="reliability-cards"><div class="empty">No event data loaded.</div></div>
+          <div class="chart-note" id="reliability-note"></div>
+          <div class="analytics-note">Bunching is scored only when positive truth events exist under the frozen headway rule.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>ETA error by route</h2>
+              <p class="sub">Selected model test MAE per route (minutes).</p>
+            </div>
+          </div>
+          <div class="bar-chart" id="chart-routes"><div class="empty">No route breakdown loaded.</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Latest ETA predictions</h2>
+              <p class="sub" id="eta-sub">Stored held-out predictions for the selected run.</p>
+            </div>
+            <span class="pill gray" id="eta-count">0 rows</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time</th><th>Route</th><th>Bus</th><th>Next stop</th><th>ETA</th><th>Model</th></tr></thead>
+              <tbody id="etas"><tr><td colspan="6" class="empty">No predictions loaded.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </section>
-    </div>
-  </main>
+
+      <section id="alerts-section" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Alerts</h2>
+            <p class="sub" id="alerts-sub">Detector alerts for the selected data source.</p>
+          </div>
+          <span class="pill amber" id="alerts-pill">0 alerts</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Route</th><th>Type</th><th>Bus</th><th>Stop</th><th>Severity</th><th>Details</th></tr></thead>
+            <tbody id="alerts"><tr><td colspan="7" class="empty">No alerts loaded.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="scenarios-section" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Emissions scenario</h2>
+            <p class="sub">Scenario arithmetic with explicit assumptions. This does not measure passenger diversion or real-world savings.</p>
+          </div>
+          <span class="pill amber">No approved factors configured</span>
+        </div>
+        <div class="notice amber">
+          The project keeps emissions unquantified: no BMTC-specific, same-boundary emission factors are approved in <code>config/emissions.yaml</code>.
+          Enter sourced factors below to test a clearly labelled scenario. Both factors must share the same system boundary, and the result is never attributed to an observed passenger response.
+        </div>
+        <div class="scenario-layout">
+          <form id="emissions-form" novalidate>
+            <div class="form-grid">
+              <label class="field">Diverted passengers
+                <input type="number" id="em-passengers" min="1" step="1" placeholder="e.g. 100" required>
+              </label>
+              <label class="field">Trip distance (km)
+                <input type="number" id="em-distance" min="0.1" step="0.1" placeholder="e.g. 8" required>
+              </label>
+              <label class="field">Private-mode factor (g per passenger-km)
+                <input type="number" id="em-private-factor" min="0.1" step="0.1" placeholder="source-supported value" required>
+              </label>
+              <label class="field">Bus factor (g per passenger-km)
+                <input type="number" id="em-bus-factor" min="0" step="0.1" placeholder="source-supported value" required>
+              </label>
+              <label class="field">System boundary
+                <input type="text" id="em-boundary" placeholder="e.g. operational" required>
+              </label>
+              <label class="field">Bus service case
+                <select id="em-service-case">
+                  <option value="average_factor_allocation">Average factor allocation</option>
+                  <option value="fixed_service">Fixed existing service (no added bus emissions)</option>
+                </select>
+              </label>
+              <label class="field full">Private-mode factor source
+                <input type="text" id="em-private-source" placeholder="source URL and context" required>
+              </label>
+              <label class="field full">Bus factor source
+                <input type="text" id="em-bus-source" placeholder="source URL and context" required>
+              </label>
+              <div class="field full">
+                <button class="btn primary" type="submit">Calculate scenario</button>
+              </div>
+            </div>
+            <div id="em-error" class="notice red" style="display:none;margin-top:12px"></div>
+          </form>
+          <div class="result-box" id="em-result" aria-live="polite">
+            <div class="empty" style="text-align:left;padding:6px 0">
+              Result appears here after calculation. Inputs, units, boundary, and factor sources are shown with the estimate.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="foot" id="page-foot">
+        CarbonOrbit synthetic prototype. Live feed is an independent community GTFS-Realtime mirror, not official BMTC data.
+        Simulator artifacts are generated from a pinned GTFS snapshot with a fixed seed. Emissions outputs are scenarios, not measurements.
+      </p>
+    </main>
+  </div>
+
   <script>
-    const $ = function(id) { return document.getElementById(id); };
-    const get = async function(url) { const r=await fetch(url); if(!r.ok) throw new Error("API " + r.status); return r.json(); };
-    const time = function(s) { return s ? new Date(s).toLocaleString() : "—"; };
-    const escapeHtml = function(s) { return String(s ?? "").replace(/[&<>"']/g, function(c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); };
-    function drawBuses(buses) {
-      const svg=$("map"); svg.replaceChildren();
-      if(!buses.length) { svg.innerHTML='<text x="500" y="250" text-anchor="middle" fill="#64748b">No bus positions are currently available</text>'; return; }
-      const lats=buses.map(function(x){return Number(x.lat);}), lons=buses.map(function(x){return Number(x.lon);});
-      const minLat=Math.min.apply(null,lats), maxLat=Math.max.apply(null,lats), minLon=Math.min.apply(null,lons), maxLon=Math.max.apply(null,lons);
-      const pad=55, spanLat=maxLat-minLat||0.001, spanLon=maxLon-minLon||0.001;
-      buses.forEach(function(b) {
-        const x=pad+(Number(b.lon)-minLon)/(spanLon)*(1000-2*pad), y=500-pad-(Number(b.lat)-minLat)/(spanLat)*(500-2*pad);
-        const circle=document.createElementNS("http://www.w3.org/2000/svg","circle");
-        circle.setAttribute("cx",x);circle.setAttribute("cy",y);circle.setAttribute("r",9);circle.setAttribute("class","bus-dot");
-        const title=document.createElementNS("http://www.w3.org/2000/svg","title");title.textContent=b.bus_id+" · "+b.route_id+" · "+b.next_stop_id;circle.appendChild(title);svg.appendChild(circle);
+    const $ = function (id) { return document.getElementById(id); };
+    const NS = "http://www.w3.org/2000/svg";
+    const get = async function (url) {
+      const r = await fetch(url);
+      if (!r.ok) {
+        let message = "API " + r.status;
+        try { const body = await r.json(); if (body && body.message) message = body.message; } catch (_) {}
+        throw new Error(message);
+      }
+      return r.json();
+    };
+    const escapeHtml = function (value) {
+      return String(value ?? "").replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    };
+    const formatTime = function (value) {
+      return value ? new Date(value).toLocaleString() : "—";
+    };
+    const formatAge = function (seconds) {
+      if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) return "—";
+      const s = Math.max(0, Math.round(Number(seconds)));
+      if (s < 60) return s + " s";
+      if (s < 3600) return Math.round(s / 60) + " min";
+      if (s < 86400) return (s / 3600).toFixed(1) + " h";
+      return Math.round(s / 86400) + " d";
+    };
+    const formatNumber = function (value, digits) {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
+      return Number(value).toFixed(digits);
+    };
+
+    const TILE = 256;
+    const ROUTE_COLORS = ["#0e7c86", "#2563eb", "#b45309", "#7c3aed", "#be185d", "#15803d"];
+    const state = {
+      mode: "live",
+      center: { lat: 12.9716, lon: 77.5946 },
+      zoom: 11,
+      buses: [],
+      predictions: [],
+      alerts: [],
+      routes: [],
+      evaluation: null,
+      metrics: null,
+      feed: null,
+      selected: null,
+      fitted: false,
+      dragging: false,
+      dragMoved: false,
+      dragStart: null,
+      lastCenter: null
+    };
+
+    function clampLat(lat) { return Math.max(-85.0511, Math.min(85.0511, lat)); }
+    function project(lat, lon, z) {
+      const size = TILE * Math.pow(2, z);
+      const clamped = clampLat(Number(lat));
+      const x = (Number(lon) + 180) / 360 * size;
+      const sin = Math.sin(clamped * Math.PI / 180);
+      const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size;
+      return { x: x, y: y };
+    }
+    function unproject(x, y, z) {
+      const size = TILE * Math.pow(2, z);
+      const lon = x / size * 360 - 180;
+      const n = Math.PI - 2 * Math.PI * y / size;
+      const lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+      return { lat: lat, lon: lon };
+    }
+    function routeColor(routeId) {
+      let hash = 0;
+      for (const ch of String(routeId || "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+      return ROUTE_COLORS[hash % ROUTE_COLORS.length];
+    }
+
+    function renderMap() {
+      const map = $("map");
+      const width = map.clientWidth;
+      const height = map.clientHeight;
+      if (!width || !height) return;
+      const z = state.zoom;
+      const size = TILE * Math.pow(2, z);
+      const center = project(state.center.lat, state.center.lon, z);
+      const tiles = $("map-tiles");
+      tiles.replaceChildren();
+      const maxTile = Math.pow(2, z);
+      const minX = Math.floor((center.x - width / 2) / TILE);
+      const maxX = Math.floor((center.x + width / 2) / TILE);
+      const minY = Math.floor((center.y - height / 2) / TILE);
+      const maxY = Math.floor((center.y + height / 2) / TILE);
+      for (let ty = minY; ty <= maxY; ty += 1) {
+        if (ty < 0 || ty >= maxTile) continue;
+        for (let tx = minX; tx <= maxX; tx += 1) {
+          const wrapped = ((tx % maxTile) + maxTile) % maxTile;
+          const img = document.createElement("img");
+          img.className = "tile";
+          img.alt = "";
+          img.draggable = false;
+          img.onerror = function () { img.style.display = "none"; };
+          img.src = "https://tile.openstreetmap.org/" + z + "/" + wrapped + "/" + ty + ".png";
+          img.style.left = (tx * TILE - center.x + width / 2) + "px";
+          img.style.top = (ty * TILE - center.y + height / 2) + "px";
+          tiles.appendChild(img);
+        }
+      }
+      const svg = $("map-overlay");
+      svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+      svg.replaceChildren();
+      const screen = function (lat, lon) {
+        const p = project(lat, lon, z);
+        return [p.x - center.x + width / 2, p.y - center.y + height / 2];
+      };
+      state.routes.forEach(function (route) {
+        if (!route.points || route.points.length < 2) return;
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", route.points.map(function (pt, index) {
+          const xy = screen(pt[0], pt[1]);
+          return (index ? "L" : "M") + xy[0].toFixed(1) + " " + xy[1].toFixed(1);
+        }).join(" "));
+        path.setAttribute("class", "route-line");
+        path.setAttribute("stroke", routeColor(route.route_id));
+        if (state.routeFilter && route.route_id !== state.routeFilter) path.setAttribute("opacity", ".18");
+        svg.appendChild(path);
+      });
+      const alertTypes = {};
+      state.alerts.forEach(function (alert) {
+        if (!alertTypes[alert.bus_id]) alertTypes[alert.bus_id] = alert.type;
+      });
+      const pad = 30;
+      state.buses.forEach(function (bus) {
+        const lat = Number(bus.lat);
+        const lon = Number(bus.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        const xy = screen(lat, lon);
+        if (xy[0] < -pad || xy[0] > width + pad || xy[1] < -pad || xy[1] > height + pad) return;
+        const group = document.createElementNS(NS, "g");
+        const selected = state.selected === bus.bus_id;
+        const alertType = alertTypes[bus.bus_id];
+        group.setAttribute("class", "bus-marker" + (selected ? " selected" : "") + (alertType ? " " + alertType : ""));
+        group.setAttribute("transform", "translate(" + xy[0].toFixed(1) + " " + xy[1].toFixed(1) + ")");
+        group.setAttribute("role", "button");
+        group.setAttribute("tabindex", "0");
+        const halo = document.createElementNS(NS, "circle");
+        halo.setAttribute("class", "halo");
+        halo.setAttribute("r", selected ? 15 : 11);
+        group.appendChild(halo);
+        const body = document.createElementNS(NS, "circle");
+        body.setAttribute("class", "body");
+        body.setAttribute("r", selected ? 7.5 : 5.5);
+        group.appendChild(body);
+        const title = document.createElementNS(NS, "title");
+        title.textContent = (bus.bus_id || "bus") + " · " + (bus.route_id || "route") + " · " + (bus.next_stop_id || "next stop pending");
+        group.appendChild(title);
+        group.addEventListener("click", function (event) {
+          event.stopPropagation();
+          if (state.dragMoved) return;
+          selectBus(bus.bus_id);
+        });
+        group.addEventListener("keydown", function (event) {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectBus(bus.bus_id); }
+        });
+        svg.appendChild(group);
+      });
+      $("map-empty").style.display = state.buses.length ? "none" : "flex";
+      $("map-empty").textContent = state.mode === "live"
+        ? "No live bus positions are currently available from the mirror."
+        : "No simulated bus positions are loaded for this route.";
+    }
+
+    function fitToData() {
+      const points = [];
+      state.buses.forEach(function (bus) {
+        const lat = Number(bus.lat), lon = Number(bus.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) points.push([lat, lon]);
+      });
+      if (!points.length) {
+        state.routes.forEach(function (route) {
+          (route.points || []).forEach(function (pt) { points.push([pt[0], pt[1]]); });
+        });
+      }
+      if (!points.length) return;
+      const map = $("map");
+      const width = map.clientWidth || 800;
+      const height = map.clientHeight || 460;
+      const lats = points.map(function (p) { return p[0]; });
+      const lons = points.map(function (p) { return p[1]; });
+      const minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+      const minLon = Math.min.apply(null, lons), maxLon = Math.max.apply(null, lons);
+      state.center = { lat: (minLat + maxLat) / 2, lon: (minLon + maxLon) / 2 };
+      let chosen = 15;
+      for (let z = 15; z >= 8; z -= 1) {
+        const a = project(maxLat, minLon, z);
+        const b = project(minLat, maxLon, z);
+        const spanX = Math.abs(b.x - a.x);
+        const spanY = Math.abs(b.y - a.y);
+        if (spanX <= width * 0.78 && spanY <= height * 0.78) { chosen = z; break; }
+      }
+      state.zoom = chosen;
+      renderMap();
+    }
+
+    function setMapCenter(lat, lon) {
+      state.center = { lat: clampLat(lat), lon: lon };
+      renderMap();
+    }
+
+    function zoomBy(delta, anchor) {
+      const next = Math.max(8, Math.min(16, state.zoom + delta));
+      if (next === state.zoom) return;
+      if (anchor) {
+        const before = project(state.center.lat, state.center.lon, state.zoom);
+        const px = anchor[0] - (anchor[2] / 2);
+        const py = anchor[1] - (anchor[3] / 2);
+        const changed = unproject(before.x + px, before.y + py, state.zoom);
+        const after = project(changed.lat, changed.lon, next);
+        const nextCenter = unproject(after.x - px, after.y - py, next);
+        state.center = { lat: clampLat(nextCenter.lat), lon: nextCenter.lon };
+      }
+      state.zoom = next;
+      renderMap();
+    }
+
+    function bindMap() {
+      const map = $("map");
+      map.addEventListener("pointerdown", function (event) {
+        if (event.target.closest(".map-controls")) return;
+        state.dragging = true;
+        state.dragMoved = false;
+        state.dragStart = { x: event.clientX, y: event.clientY, center: Object.assign({}, state.center) };
+        map.classList.add("dragging");
+        if (map.setPointerCapture) map.setPointerCapture(event.pointerId);
+      });
+      map.addEventListener("pointermove", function (event) {
+        if (!state.dragging) return;
+        const dx = event.clientX - state.dragStart.x;
+        const dy = event.clientY - state.dragStart.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) state.dragMoved = true;
+        if (!state.dragMoved) return;
+        const centerWorld = project(state.dragStart.center.lat, state.dragStart.center.lon, state.zoom);
+        const moved = unproject(centerWorld.x - dx, centerWorld.y - dy, state.zoom);
+        state.center = { lat: clampLat(moved.lat), lon: moved.lon };
+        renderMap();
+      });
+      const endDrag = function () {
+        if (!state.dragging) return;
+        state.dragging = false;
+        map.classList.remove("dragging");
+        setTimeout(function () { state.dragMoved = false; }, 0);
+      };
+      map.addEventListener("pointerup", endDrag);
+      map.addEventListener("pointercancel", endDrag);
+      map.addEventListener("click", function (event) {
+        if (event.target === map || event.target.id === "map-tiles" || event.target.id === "map-overlay") {
+          if (!state.dragMoved) selectBus(null);
+        }
+      });
+      map.addEventListener("wheel", function (event) {
+        event.preventDefault();
+        const rect = map.getBoundingClientRect();
+        zoomBy(event.deltaY < 0 ? 1 : -1, [event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height]);
+      }, { passive: false });
+      $("zoom-in").addEventListener("click", function () { zoomBy(1); });
+      $("zoom-out").addEventListener("click", function () { zoomBy(-1); });
+      $("zoom-fit").addEventListener("click", fitToData);
+      window.addEventListener("resize", renderMap);
+    }
+
+    function selectBus(busId) {
+      state.selected = busId;
+      renderMap();
+      renderBusDetail();
+      document.querySelectorAll("#etas tr[data-bus]").forEach(function (row) {
+        row.style.background = row.getAttribute("data-bus") === busId ? "#e3f4f5" : "";
       });
     }
-    let liveMode=true;
+
+    function renderBusDetail() {
+      const box = $("bus-detail");
+      const bus = state.buses.find(function (item) { return item.bus_id === state.selected; });
+      if (!bus) {
+        box.className = "detail-empty";
+        box.textContent = "No vehicle selected.";
+        return;
+      }
+      box.className = "";
+      const prediction = state.predictions.find(function (item) { return item.bus_id === bus.bus_id; });
+      const speed = state.mode === "live"
+        ? (bus.speed_mps !== null && bus.speed_mps !== undefined ? (Number(bus.speed_mps) * 3.6).toFixed(1) + " km/h" : "—")
+        : (bus.speed_kmh !== null && bus.speed_kmh !== undefined ? Number(bus.speed_kmh).toFixed(1) + " km/h" : "—");
+      const etaHtml = prediction
+        ? '<div class="detail-eta">' + Number(prediction.predicted_eta_min).toFixed(1) + ' <small>min to next stop</small></div>'
+        : '<div class="detail-eta" style="font-size:15px;color:var(--muted)">No ETA available</div>';
+      const updated = state.mode === "live"
+        ? (state.feed && state.feed.feed_time_utc ? formatTime(state.feed.feed_time_utc) : formatTime(bus.timestamp_utc))
+        : formatTime(bus.timestamp_utc);
+      const rows = [
+        ["Route", bus.route_id || "—"],
+        ["Bus ID", bus.bus_id || "—"],
+        ["Next stop", bus.next_stop_id || (prediction ? prediction.target_stop_id : "—") || "—"],
+        ["Speed", speed],
+        ["Position", Number(bus.lat).toFixed(5) + ", " + Number(bus.lon).toFixed(5)],
+        ["Updated", updated]
+      ];
+      box.innerHTML = etaHtml + '<div class="detail-card">' + rows.map(function (row) {
+        return '<div class="detail-row"><span>' + escapeHtml(row[0]) + '</span><span>' + escapeHtml(row[1]) + '</span></div>';
+      }).join("") + '</div>';
+    }
+
     function setRoutes(buses) {
-      const routeIds=Array.from(new Set(buses.map(function(b){return b.route_id;}).filter(Boolean))).sort(), current=$("route").value;
-      $("route").innerHTML='<option value="">All routes</option>'+routeIds.map(function(id){return '<option value="'+escapeHtml(id)+'">'+escapeHtml(id)+'</option>';}).join("");
-      $("route").value=routeIds.includes(current)?current:"";
+      const routeIds = Array.from(new Set(buses.map(function (b) { return b.route_id; }).filter(Boolean))).sort();
+      const current = $("route").value;
+      $("route").innerHTML = '<option value="">All routes</option>' + routeIds.map(function (id) {
+        return '<option value="' + escapeHtml(id) + '">' + escapeHtml(id) + '</option>';
+      }).join("");
+      $("route").value = routeIds.includes(current) ? current : "";
+      state.routeFilter = $("route").value;
     }
+
+    function setSource(kind, text) {
+      $("source-dot").className = "dot " + kind;
+      $("source-badge").textContent = text;
+    }
+
+    function setMode(nextMode) {
+      state.mode = nextMode;
+      state.selected = null;
+      state.fitted = false;
+      state.routeFilter = "";
+      $("route").value = "";
+      $("mode-live").classList.toggle("active", nextMode === "live");
+      $("mode-sim").classList.toggle("active", nextMode === "simulator");
+      $("map-empty").style.display = "flex";
+      renderBusDetail();
+      refresh();
+    }
+
+    async function ensureRoutes() {
+      try {
+        const data = await get("/api/v1/routes");
+        state.routes = data.routes || [];
+        renderMap();
+      } catch (error) {
+        state.routes = [];
+      }
+    }
+
+    async function ensureEvaluation() {
+      try {
+        const values = await Promise.all([get("/api/v1/evaluation"), get("/api/v1/metrics")]);
+        state.evaluation = values[0];
+        state.metrics = values[1];
+        renderAnalytics();
+        return values[1];
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function renderAnalytics() {
+      const evaluation = state.evaluation || {};
+      const models = evaluation.models || [];
+      const selected = evaluation.selected_model;
+      const modelBox = $("chart-models");
+      if (models.length) {
+        const maxMae = Math.max.apply(null, models.map(function (m) { return Number(m.mae_min) || 0; })) || 1;
+        modelBox.innerHTML = models.map(function (model) {
+          const width = Math.max(2, (Number(model.mae_min) || 0) / maxMae * 100);
+          return '<div class="bar-row"><span class="bar-label" title="' + escapeHtml(model.model) + '">' + escapeHtml(model.model) + (model.model === selected ? " ★" : "") + '</span>' +
+            '<span class="bar-track"><span class="bar-fill' + (model.model === selected ? " selected" : "") + '" style="display:block;width:' + width.toFixed(1) + '%"></span></span>' +
+            '<span class="bar-value">' + formatNumber(model.mae_min, 3) + ' min</span></div>';
+        }).join("");
+        $("models-pill").textContent = models.length + " models";
+      } else {
+        modelBox.innerHTML = '<div class="empty">No model comparison stored for this run.</div>';
+        $("models-pill").textContent = "—";
+      }
+
+      const routeBox = $("chart-routes");
+      const routes = evaluation.routes || [];
+      if (routes.length) {
+        const maxRoute = Math.max.apply(null, routes.map(function (r) { return Number(r.mae_min) || 0; })) || 1;
+        routeBox.innerHTML = routes.map(function (route) {
+          const width = Math.max(2, (Number(route.mae_min) || 0) / maxRoute * 100);
+          return '<div class="bar-row"><span class="bar-label" title="' + escapeHtml(route.route_id) + '">' + escapeHtml(route.route_id.replace(/^BMTC:/, "")) + '</span>' +
+            '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + width.toFixed(1) + '%"></span></span>' +
+            '<span class="bar-value">' + formatNumber(route.mae_min, 3) + ' min</span></div>' +
+            '<div class="chart-note" style="margin:-4px 0 2px 131px">n = ' + escapeHtml(route.count ?? "—") + ' · within 2 min ' + formatNumber(route.within_2min_pct, 1) + '%</div>';
+        }).join("");
+      } else {
+        routeBox.innerHTML = '<div class="empty">No route breakdown stored for this run.</div>';
+      }
+
+      const events = evaluation.events || {};
+      const thresholds = evaluation.thresholds || {};
+      const cards = $("reliability-cards");
+      const availableEvents = ["delay", "bunching"].filter(function (type) { return events[type] && Object.keys(events[type]).length; });
+      if (availableEvents.length) {
+        cards.innerHTML = availableEvents.map(function (type) {
+          const event = events[type];
+          const threshold = thresholds[type] ? thresholds[type].selected_threshold : null;
+          const trueEvents = Number(event.true_events || 0);
+          const scorable = trueEvents > 0;
+          const f1 = scorable ? formatNumber(event.f1, 3) : "n/a";
+          const detail = scorable
+            ? 'P ' + formatNumber(event.precision, 3) + ' · R ' + formatNumber(event.recall, 3) + ' · TP/FP/FN ' + (event.tp ?? 0) + '/' + (event.fp ?? 0) + '/' + (event.fn ?? 0)
+            : 'Not scorable: 0 positive truth events under the frozen rule.';
+          const thresholdText = threshold === null || threshold === undefined
+            ? ""
+            : "Selected threshold: " + (type === "delay" ? formatNumber(threshold, 1) + " min" : (Number(threshold) * 100).toFixed(0) + "% headway") + ". ";
+          return '<div class="reliability-card"><h3>' + escapeHtml(type) + ' detection</h3>' +
+            '<div class="reliability-score">' + f1 + ' <span style="font-size:12px;color:var(--muted);font-weight:600">test F1</span></div>' +
+            '<small>' + escapeHtml(thresholdText + detail) + '</small></div>';
+        }).join("");
+        $("events-pill").textContent = availableEvents.length + " event types";
+        $("reliability-note").textContent = "Positive truth events are generated by the simulator. Bunching F1 is shown only where the frozen truth rule yields positive events.";
+      } else {
+        cards.innerHTML = '<div class="empty">No event evaluation stored for this run.</div>';
+        $("events-pill").textContent = "—";
+      }
+    }
+
+    function renderAlerts() {
+      const alerts = state.alerts || [];
+      $("alerts-pill").textContent = alerts.length + (alerts.length === 1 ? " alert" : " alerts");
+      if (state.mode === "live") {
+        $("alerts").innerHTML = '<tr><td colspan="7" class="empty">This feed connector currently reads vehicle positions and trip updates; no live alert feed is connected.</td></tr>';
+        $("alerts-pill").textContent = "No live alerts";
+        return;
+      }
+      if (!alerts.length) {
+        $("alerts").innerHTML = '<tr><td colspan="7" class="empty">No alerts for this route.</td></tr>';
+        return;
+      }
+      $("alerts").innerHTML = alerts.slice(0, 150).map(function (alert) {
+        const high = alert.type === "bunching" || Number(alert.severity) >= 10;
+        const severity = alert.type === "delay" ? Number(alert.severity).toFixed(1) + " min" : (Number(alert.severity) * 100).toFixed(0) + "% headway";
+        return '<tr><td>' + escapeHtml(formatTime(alert.timestamp_utc)) + '</td><td>' + escapeHtml(alert.route_id) + '</td>' +
+          '<td><span class="pill ' + (alert.type === "bunching" ? "red" : "amber") + '">' + escapeHtml(alert.type) + '</span></td>' +
+          '<td>' + escapeHtml(alert.bus_id) + '</td><td>' + escapeHtml(alert.target_stop_id || "—") + '</td>' +
+          '<td><span class="severity-bar' + (high ? " high" : "") + '"></span>' + escapeHtml(severity) + '</td>' +
+          '<td>' + escapeHtml(alert.message) + '</td></tr>';
+      }).join("");
+    }
+
+    function renderPredictions() {
+      const predictions = state.predictions || [];
+      $("eta-count").textContent = predictions.length + " rows";
+      if (!predictions.length) {
+        $("etas").innerHTML = '<tr><td colspan="6" class="empty">' +
+          (state.mode === "live" ? "No live trip arrival predictions are currently available." : "No ETA predictions are stored yet.") + '</td></tr>';
+        return;
+      }
+      $("etas").innerHTML = predictions.slice(0, 100).map(function (item) {
+        const rowTime = state.mode === "live" ? item.arrival_time_utc : item.timestamp_utc;
+        const model = state.mode === "live" ? "GTFS-Realtime" : (item.model || "—");
+        return '<tr class="clickable" data-bus="' + escapeHtml(item.bus_id || "") + '">' +
+          '<td>' + escapeHtml(formatTime(rowTime)) + '</td><td>' + escapeHtml(item.route_id || "—") + '</td>' +
+          '<td>' + escapeHtml(item.bus_id || "—") + '</td><td>' + escapeHtml(item.target_stop_id || "—") + '</td>' +
+          '<td>' + formatNumber(item.predicted_eta_min, 1) + ' min</td><td>' + escapeHtml(model) + '</td></tr>';
+      }).join("");
+      document.querySelectorAll("#etas tr[data-bus]").forEach(function (row) {
+        row.addEventListener("click", function () {
+          const busId = row.getAttribute("data-bus");
+          selectBus(busId);
+          if (state.buses.some(function (b) { return b.bus_id === busId; })) {
+            const bus = state.buses.find(function (b) { return b.bus_id === busId; });
+            setMapCenter(Number(bus.lat), Number(bus.lon));
+            selectBus(busId);
+          }
+        });
+      });
+    }
+
     function refreshLive() {
-      $("status").textContent="Checking live feed…";
-      get("/api/v1/live").then(function(data) {
-        const route=$("route").value;
-        const buses=route?data.buses.filter(function(b){return b.route_id===route;}):data.buses;
-        $("data-badge").textContent=data.stale?"LIVE FEED · STALE":"LIVE FEED · INDEPENDENT SOURCE";
-        $("positions-title").textContent="Live bus positions";
-        $("summary-title").textContent="Live feed status";
-        $("positions-sub").textContent=data.source+". Feed time: "+(data.feed_time_utc?time(data.feed_time_utc):"unavailable")+".";
-        $("bus-label").textContent="Live buses in feed"; $("alert-label").textContent="Live feed alerts";
-        $("run-id").textContent="Source: "+data.network;
-        const predictions=route?data.predictions.filter(function(e){return e.route_id===route;}):data.predictions;
-        $("bus-count").textContent=buses.length; $("alert-count").textContent=data.reported_trip_update_count==null?"—":data.reported_trip_update_count;
-        $("eta-mae").textContent="—"; $("model-name").textContent="Live feed";
-        drawBuses(buses); setRoutes(data.buses);
-        $("alerts").innerHTML='<tr><td colspan="7" class="empty">This feed connector currently reads vehicle positions; no live alert feed is connected.</td></tr>';
-        $("etas").innerHTML=predictions.length?predictions.slice(0,100).map(function(e){
-          return "<tr><td>"+escapeHtml(time(e.arrival_time_utc))+"</td><td>"+escapeHtml(e.route_id||"—")+"</td><td>"+escapeHtml(e.bus_id||"—")+"</td><td>"+escapeHtml(e.target_stop_id||"—")+"</td><td>"+Number(e.predicted_eta_min).toFixed(1)+" min</td><td>GTFS-Realtime</td></tr>";
-        }).join(""):'<tr><td colspan="6" class="empty">No live trip arrival predictions are currently available.</td></tr>';
-        $("alert-label").textContent="Feed trip updates";
-        if(data.stale) $("status").textContent="Feed may be stale · "+(data.feed_age_seconds==null?"unknown age":data.feed_age_seconds+" seconds old");
-        else if(!data.buses.length) $("status").textContent="Feed reachable · 0 vehicles reported · "+(data.feed_age_seconds==null?"timestamp unavailable":data.feed_age_seconds+" seconds old");
-        else $("status").textContent="Live feed · "+buses.length+" buses shown · updated "+new Date().toLocaleTimeString();
-      }).catch(function(error){ $("data-badge").textContent="LIVE FEED UNAVAILABLE"; $("status").textContent="Live feed unavailable: "+error.message; });
+      $("status").textContent = "Checking live feed…";
+      $("status").className = "";
+      get("/api/v1/live").then(function (data) {
+        state.feed = data;
+        const route = $("route").value;
+        const allBuses = data.buses || [];
+        const buses = route ? allBuses.filter(function (b) { return b.route_id === route; }) : allBuses;
+        const allPredictions = data.predictions || [];
+        const predictions = route ? allPredictions.filter(function (p) { return p.route_id === route; }) : allPredictions;
+        state.buses = buses;
+        state.predictions = predictions;
+        state.alerts = [];
+        state.routeFilter = route;
+        state.stale = Boolean(data.stale);
+        if (data.stale) setSource("warn", "LIVE FEED · STALE");
+        else setSource("ok", "LIVE FEED · INDEPENDENT SOURCE");
+        $("positions-title").textContent = "Live bus positions";
+        $("positions-sub").textContent = (data.source || "Independent GTFS-Realtime feed") + ". Feed time: " + (data.feed_time_utc ? formatTime(data.feed_time_utc) : "unavailable") + ".";
+        $("bus-label").textContent = "Live buses in feed";
+        $("alert-label").textContent = "Feed trip updates";
+        $("kpi-buses").textContent = buses.length;
+        $("kpi-buses-note").textContent = allBuses.length + " in full feed" + (route ? " · filtered" : "");
+        $("kpi-alerts").textContent = data.reported_trip_update_count === null || data.reported_trip_update_count === undefined ? "—" : data.reported_trip_update_count;
+        $("kpi-alerts-note").textContent = "Trip updates reported by feed";
+        $("kpi-mae").textContent = "—";
+        $("kpi-mae-note").textContent = "Not measured on live feed";
+        $("kpi-fresh").textContent = formatAge(data.feed_age_seconds);
+        $("kpi-fresh-note").textContent = data.feed_time_utc ? "Feed timestamp " + formatTime(data.feed_time_utc) : "Timestamp unavailable";
+        $("kpi-model").textContent = "Live feed";
+        $("kpi-model-note").textContent = "GTFS-Realtime vehicle positions";
+        $("map-count").textContent = buses.length + " shown";
+        $("eta-sub").textContent = "GTFS-Realtime stop arrival updates from the independent mirror.";
+        setRoutes(allBuses);
+        state.routeFilter = $("route").value;
+        $("alerts-sub").textContent = "This feed connector reads vehicle positions and trip updates; no live alert feed is connected.";
+        if (state.selected && !buses.some(function (b) { return b.bus_id === state.selected; })) state.selected = null;
+        renderMap();
+        renderAlerts();
+        renderPredictions();
+        renderBusDetail();
+        if (!state.fitted && (buses.length || state.routes.length)) { state.fitted = true; fitToData(); }
+        if (data.stale) {
+          $("status").textContent = "Feed may be stale · " + (data.feed_age_seconds === null || data.feed_age_seconds === undefined ? "unknown age" : formatAge(data.feed_age_seconds) + " old");
+          $("status").className = "warn-text";
+        } else if (!allBuses.length) {
+          $("status").textContent = "Feed reachable · 0 vehicles reported";
+          $("status").className = "warn-text";
+        } else {
+          $("status").textContent = "Updated " + new Date().toLocaleTimeString() + " · " + buses.length + " buses shown";
+        }
+      }).catch(function (error) {
+        state.buses = [];
+        state.predictions = [];
+        state.alerts = [];
+        state.selected = null;
+        setSource("bad", "LIVE FEED UNAVAILABLE");
+        $("status").textContent = "Live feed unavailable: " + error.message;
+        $("status").className = "bad-text";
+        $("kpi-buses").textContent = "—";
+        $("kpi-alerts").textContent = "—";
+        $("kpi-fresh").textContent = "—";
+        $("kpi-mae").textContent = "—";
+        $("kpi-model").textContent = "—";
+        $("positions-title").textContent = "Live bus positions";
+        $("positions-sub").textContent = "The independent mirror did not return usable data. Simulated buses are never substituted into the live view.";
+        $("map-count").textContent = "0 shown";
+        renderMap();
+        renderAlerts();
+        renderPredictions();
+        renderBusDetail();
+      });
     }
+
     function refreshSimulated() {
-      $("status").textContent="Refreshing…";
-      const route=$("route").value, qs=route?"?route_id="+encodeURIComponent(route):"";
-      Promise.all([get("/api/v1/buses"),get("/api/v1/eta"),get("/api/v1/alerts"+qs),get("/api/v1/metrics")]).then(function(values) {
-        const busData=values[0], etaData=values[1], alertData=values[2], metricData=values[3];
-        const visibleBuses=route?busData.buses.filter(function(b){return b.route_id===route;}):busData.buses;
-        const visibleEtas=route?etaData.predictions.filter(function(e){return e.route_id===route;}):etaData.predictions;
-        $("data-badge").textContent="SIMULATED DATA · NOT LIVE BMTC";
-        $("positions-title").textContent="Simulated route positions";
-        $("summary-title").textContent="Simulation run summary";
-        $("positions-sub").textContent="Positions show the latest stored ping for each bus in the selected simulation run.";
-        $("bus-label").textContent="Simulated buses"; $("alert-label").textContent="Current simulated alerts";
-        $("run-id").textContent=busData.run_id?"Run "+busData.run_id:"No run loaded";
-        $("bus-count").textContent=visibleBuses.length; $("alert-count").textContent=alertData.alerts.length;
-        const mae=metricData.metrics && metricData.metrics.eta_mae_min ? metricData.metrics.eta_mae_min.value : null;
-        $("eta-mae").textContent=mae!==null?Number(mae).toFixed(2)+" min":"—";
-        $("model-name").textContent=visibleEtas && visibleEtas.length?visibleEtas[0].model:"—";
-        drawBuses(visibleBuses);
-        setRoutes(busData.buses);
-        $("alerts").innerHTML=alertData.alerts.length?alertData.alerts.map(function(a){
-          return "<tr><td>"+escapeHtml(time(a.timestamp_utc))+"</td><td>"+escapeHtml(a.route_id)+"</td><td><span class=\"tag "+escapeHtml(a.type)+"\">"+escapeHtml(a.type)+"</span></td><td>"+escapeHtml(a.bus_id)+"</td><td>"+escapeHtml(a.target_stop_id||"—")+"</td><td>"+Number(a.severity).toFixed(2)+"</td><td>"+escapeHtml(a.message)+"</td></tr>";
-        }).join(""):'<tr><td colspan="7" class="empty">No alerts for this route.</td></tr>';
-        $("etas").innerHTML=visibleEtas && visibleEtas.length?visibleEtas.slice(0,100).map(function(e){
-          return "<tr><td>"+escapeHtml(time(e.timestamp_utc))+"</td><td>"+escapeHtml(e.route_id)+"</td><td>"+escapeHtml(e.bus_id)+"</td><td>"+escapeHtml(e.target_stop_id)+"</td><td>"+Number(e.predicted_eta_min).toFixed(1)+" min</td><td>"+escapeHtml(e.model)+"</td></tr>";
-        }).join(""):'<tr><td colspan="6" class="empty">No ETA predictions are stored yet.</td></tr>';
-        $("status").textContent="Updated "+new Date().toLocaleTimeString();
-      }).catch(function(error){$("status").textContent="Service unavailable: "+error.message;});
+      $("status").textContent = "Refreshing simulator data…";
+      $("status").className = "";
+      let route = $("route").value;
+      const query = route ? "?route_id=" + encodeURIComponent(route) : "";
+      Promise.all([
+        get("/api/v1/buses"),
+        get("/api/v1/eta"),
+        get("/api/v1/alerts" + query),
+        ensureEvaluation(),
+        ensureRoutes()
+      ]).then(function (values) {
+        const busData = values[0];
+        const etaData = values[1];
+        const alertData = values[2];
+        const metricData = values[3] || state.metrics || {};
+        const allBuses = busData.buses || [];
+        route = $("route").value;
+        const visibleBuses = route ? allBuses.filter(function (b) { return b.route_id === route; }) : allBuses;
+        const allEtas = etaData.predictions || [];
+        const visibleEtas = route ? allEtas.filter(function (e) { return e.route_id === route; }) : allEtas;
+        const latestByBus = [];
+        const seen = new Set();
+        visibleEtas.forEach(function (eta) {
+          if (!seen.has(eta.bus_id)) { seen.add(eta.bus_id); latestByBus.push(eta); }
+        });
+        state.buses = visibleBuses;
+        state.predictions = latestByBus;
+        state.alerts = alertData.alerts || [];
+        state.routeFilter = route;
+        setSource("warn", "SIMULATED DATA · NOT LIVE BMTC");
+        $("positions-title").textContent = "Simulated route positions";
+        $("positions-sub").textContent = "Latest stored ping per bus for the selected simulation run. Synthetic positions, not BMTC vehicles.";
+        $("bus-label").textContent = "Simulated buses";
+        $("alert-label").textContent = "Current simulated alerts";
+        $("kpi-buses").textContent = visibleBuses.length;
+        $("kpi-buses-note").textContent = "Run " + (busData.run_id || "—") + (route ? " · filtered" : "");
+        $("kpi-alerts").textContent = state.alerts.length;
+        $("kpi-alerts-note").textContent = state.alerts.length ? "Delay and bunching detector alerts" : "No detector alerts for this route";
+        const metrics = (metricData && metricData.metrics) || {};
+        const mae = metrics.eta_mae_min ? metrics.eta_mae_min.value : null;
+        $("kpi-mae").textContent = mae !== null && mae !== undefined ? formatNumber(mae, 3) + " min" : "—";
+        $("kpi-mae-note").textContent = "Held-out synthetic test MAE";
+        let latestStamp = null;
+        allBuses.forEach(function (bus) { if (bus.timestamp_utc && (!latestStamp || bus.timestamp_utc > latestStamp)) latestStamp = bus.timestamp_utc; });
+        const ageSeconds = latestStamp ? Math.max(0, (Date.now() - new Date(latestStamp).getTime()) / 1000) : null;
+        $("kpi-fresh").textContent = formatAge(ageSeconds);
+        $("kpi-fresh-note").textContent = latestStamp ? "Latest stored ping " + formatTime(latestStamp) : "No stored pings";
+        const modelName = (state.evaluation && state.evaluation.selected_model) || (allEtas.length ? allEtas[0].model : null) || "—";
+        $("kpi-model").textContent = modelName;
+        const runInfo = (metricData && metricData.run) || {};
+        $("kpi-model-note").textContent = runInfo.start_date ? "Run " + runInfo.start_date + " · " + (runInfo.days || "?") + " days" : "Validation-selected";
+        $("map-count").textContent = visibleBuses.length + " shown";
+        $("eta-sub").textContent = "Latest stored held-out prediction per bus.";
+        $("alerts-sub").textContent = "Detector alerts stored for the selected run. Severity is minutes late for delay and observed headway share for bunching.";
+        setRoutes(allBuses);
+        state.routeFilter = $("route").value;
+        if (state.selected && !visibleBuses.some(function (b) { return b.bus_id === state.selected; })) state.selected = null;
+        renderMap();
+        renderAlerts();
+        renderPredictions();
+        renderBusDetail();
+        if (!state.fitted && visibleBuses.length) { state.fitted = true; fitToData(); }
+        $("status").textContent = "Updated " + new Date().toLocaleTimeString() + " · simulator run " + (busData.run_id || "—");
+      }).catch(function (error) {
+        $("status").textContent = "Service unavailable: " + error.message;
+        $("status").className = "bad-text";
+        setSource("bad", "SIMULATOR DATA UNAVAILABLE");
+      });
     }
-    function refresh() { if(liveMode) refreshLive(); else refreshSimulated(); }
-    $("live-mode").addEventListener("click",function(){liveMode=true;$("route").value="";refresh();});
-    $("sim-mode").addEventListener("click",function(){liveMode=false;$("route").value="";refresh();});
-    $("refresh").addEventListener("click",refresh); $("route").addEventListener("change",refresh);
-    refresh(); setInterval(refresh,15000);
+
+    function refresh() {
+      if (state.mode === "live") refreshLive();
+      else refreshSimulated();
+    }
+
+    async function submitEmissions(event) {
+      event.preventDefault();
+      const errorBox = $("em-error");
+      errorBox.style.display = "none";
+      const payload = {
+        scenario_id: "dashboard-input",
+        diverted_passengers: Number($("em-passengers").value),
+        trip_distance_km: Number($("em-distance").value),
+        private_mode_factor_g_per_pkm: Number($("em-private-factor").value),
+        bus_factor_g_per_pkm: Number($("em-bus-factor").value),
+        private_mode_boundary: $("em-boundary").value.trim(),
+        bus_boundary: $("em-boundary").value.trim(),
+        bus_service_case: $("em-service-case").value,
+        factor_sources: {
+          private_mode: $("em-private-source").value.trim(),
+          bus: $("em-bus-source").value.trim()
+        }
+      };
+      if (!payload.diverted_passengers || !payload.trip_distance_km || !payload.private_mode_factor_g_per_pkm ||
+          Number.isNaN(payload.private_mode_factor_g_per_pkm) || Number.isNaN(payload.bus_factor_g_per_pkm) ||
+          !payload.private_mode_boundary || !payload.factor_sources.private_mode || !payload.factor_sources.bus) {
+        errorBox.textContent = "Fill in every field with valid numbers and source descriptions before calculating.";
+        errorBox.style.display = "block";
+        return;
+      }
+      try {
+        const r = await fetch("/api/v1/emissions/scenario", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        });
+        const body = await r.json();
+        if (!r.ok) throw new Error((body.error && body.error.message) || ("API " + r.status));
+        $("em-result").innerHTML =
+          '<div class="sub" style="margin:0 0 4px">Net avoided emissions (scenario)</div>' +
+          '<div class="result-value">' + formatNumber(body.net_avoided_kg, 1) + ' <span style="font-size:12px;color:var(--muted)">kg ' + escapeHtml(body.pollutant) + '</span></div>' +
+          '<dl>' +
+          '<dt>Private-mode avoided</dt><dd>' + formatNumber(body.private_avoided_kg, 1) + ' kg</dd>' +
+          '<dt>Bus service added</dt><dd>' + formatNumber(body.bus_added_kg, 1) + ' kg</dd>' +
+          '<dt>Diverted passenger-km</dt><dd>' + formatNumber(body.passenger_km, 1) + '</dd>' +
+          '<dt>Common boundary</dt><dd>' + escapeHtml(body.factor_boundary) + '</dd>' +
+          '<dt>Bus service case</dt><dd>' + escapeHtml(body.bus_service_case) + '</dd>' +
+          '<dt>Private source</dt><dd>' + escapeHtml(body.factor_sources.private_mode) + '</dd>' +
+          '<dt>Bus source</dt><dd>' + escapeHtml(body.factor_sources.bus) + '</dd>' +
+          '</dl><div class="chart-note" style="margin-top:10px">' + escapeHtml(body.interpretation) + '</div>';
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.style.display = "block";
+      }
+    }
+
+    $("mode-live").addEventListener("click", function () { if (state.mode !== "live") setMode("live"); });
+    $("mode-sim").addEventListener("click", function () { if (state.mode !== "simulator") setMode("simulator"); });
+    $("refresh").addEventListener("click", function () {
+      if (state.mode === "live") refreshLive();
+      else { state.fitted = true; refreshSimulated(); }
+    });
+    $("route").addEventListener("change", function () {
+      state.routeFilter = $("route").value;
+      state.selected = null;
+      state.fitted = false;
+      refresh();
+    });
+    $("emissions-form").addEventListener("submit", submitEmissions);
+    document.querySelectorAll(".nav-item").forEach(function (link) {
+      link.addEventListener("click", function () {
+        document.querySelectorAll(".nav-item").forEach(function (item) { item.classList.remove("active"); });
+        link.classList.add("active");
+      });
+    });
+
+    bindMap();
+    setRoutes([]);
+    renderPredictions();
+    ensureRoutes();
+    ensureEvaluation();
+    refresh();
+    setInterval(function () { if (!document.hidden) refresh(); }, 15000);
   </script>
 </body>
 </html>

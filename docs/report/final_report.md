@@ -2,7 +2,7 @@
 
 **Final project report — corrected synthetic evaluation**
 
-**Report date:** 21 November 2026
+**Report date:** 24 December 2026 (with the dated bunching-scenario and dashboard update)
 
 **Repository state:** see release baseline and evidence package; report content tied to run `88d1eb4fc1efd6c1`
 
@@ -12,7 +12,7 @@
 
 This project builds a reproducible pipeline for bus arrival-time estimation and delay/bunching alerts using three selected Bengaluru Metropolitan Transport Corporation (BMTC) routes as geographic and timetable context. The source is a pinned, community-maintained GTFS archive; it is not an official live feed. To evaluate the pipeline when observed BMTC vehicle positions are unavailable, the project generates seeded synthetic bus trajectories, observation noise, data dropout, and independent event labels. A chronological 18/5/5-day train/validation/test split is used to compare historical, moving-speed, Ridge, Random Forest, and Gradient Boosting ETA models.
 
-On the held-out synthetic test block, the validation-selected Random Forest achieved an ETA mean absolute error (MAE) of 0.2217 minutes and root mean squared error (RMSE) of 0.6452 minutes over 21,007 predictions. Its MAE was 75.1% lower than the historical-mean baseline and 26.2% lower than Ridge. After correcting the event evaluation to use fixed truth labels and trip-level delay matching, delay detection reached F1 0.974. Bunching could not be evaluated because no positive validation or test events were generated under the frozen 50% headway rule. A noisy-GPS perturbation increased ETA MAE to 0.2446 minutes, while high dropout produced 0.2236 minutes. These are results under the simulator’s assumptions and do not establish actual BMTC accuracy or prevalence. The emissions module is implemented as a separate scenario interface, but no compatible, project-approved factors or diversion observations were available; this report therefore makes no numerical emissions-reduction claim.
+On the held-out synthetic test block, the validation-selected Random Forest achieved an ETA mean absolute error (MAE) of 0.2217 minutes and root mean squared error (RMSE) of 0.6452 minutes over 21,007 predictions. Its MAE was 75.1% lower than the historical-mean baseline and 26.2% lower than Ridge. After correcting the event evaluation to use fixed truth labels and trip-level delay matching, delay detection reached F1 0.974. Bunching could not be evaluated in that run because no positive validation or test events were generated under the frozen 50% headway rule. A separate bunching-rich scenario (run `4a35f7e7c5939f78`, 7 December 2026–3 January 2027) was then evaluated on a new held-out split under the same frozen rules; it produced 59 test bunching truth events and reached bunching test F1 0.965 at the 50% threshold. A noisy-GPS perturbation increased ETA MAE to 0.2446 minutes, while high dropout produced 0.2236 minutes. These are results under the simulator’s assumptions and do not establish actual BMTC accuracy or prevalence. The emissions module is implemented as a complete scenario interface in the API and dashboard, but no compatible, project-approved factors or diversion observations were available; this report therefore makes no numerical emissions-reduction claim.
 
 ## 1. Introduction
 
@@ -82,9 +82,9 @@ The pipeline has six components:
 3. **Analytics:** constructs prediction-time features, trains model candidates, selects using validation data, scores the held-out test block, and evaluates event alerts.
 4. **Emissions scenario interface:** accepts explicit factor and activity assumptions; it does not infer passenger diversion from ETA quality. No factors were active in this run.
 5. **Flask API and SQLite:** serve simulated bus, ETA, alert, and summary information from local generated artifacts.
-6. **Dashboard:** displays the locally served simulated fleet, ETAs, alerts, and evaluation summary. It is not connected to BMTC operations.
+6. **Dashboard:** a local transit operations interface with Live feed and Simulator tabs, an interactive Bengaluru map (OpenStreetMap tiles, GTFS route shapes, pan/zoom, clickable buses and a detail panel), KPI cards, model/reliability/route charts, colour-coded alerts, and an emissions scenario panel. It is not connected to official BMTC operations. The map falls back to a plain grid with route and bus overlays when tiles are unavailable.
 
-The API/database pipeline ran with generated outputs. A manual browser review showed 22 buses, 100 alerts, Random Forest and the 0.22-minute test MAE. These are dashboard display values from the demo database and do not represent a live count or independent evaluation.
+The API/database pipeline ran with generated outputs. A manual browser review of the earlier layout showed 22 buses, 100 alerts, Random Forest and the 0.22-minute test MAE; the upgraded layout now reads model comparison and route breakdown from the stored database through `/api/v1/evaluation` and route shapes through `/api/v1/routes`. These are dashboard display values from the demo database and do not represent a live count or independent evaluation.
 
 ## 5. Methodology
 
@@ -116,7 +116,7 @@ An early, invalid experiment used realized future segment duration in the speed 
 
 An implementation audit found that the original threshold sweep changed truth labels along with detector settings. This made F1 values across thresholds incomparable. The corrected implementation fixes truth at the predeclared rules (delay >=5 minutes; bunching <=50% of scheduled headway) and varies detector thresholds only. Delay events are matched by route, trip, and service date, consistent with their trip-level labels; bunching uses same-route/same-stop matching within 30 seconds. Threshold selection uses validation only; if validation has no positive truth events, the configured default is retained without claiming the detector was evaluated.
 
-Under the corrected protocol, the 50% bunching rule generated no positive events in validation or test, so the bunching task is unscorable on this run. No looser threshold is substituted as ground truth. The project also does not define a finite set of negative event opportunities, so true negatives, specificity, and event accuracy are not reported.
+Under the corrected protocol, the 50% bunching rule generated no positive events in validation or test, so the bunching task is unscorable on this run. No looser threshold is substituted as ground truth. The project also does not define a finite set of negative event opportunities, so true negatives, specificity, and event accuracy are not reported. A dated amendment (24 December 2026) added a separate bunching-rich scenario on a new period; it keeps this frozen rule and all other protocol settings unchanged.
 
 ### 5.5 Robustness scenarios
 
@@ -171,7 +171,27 @@ With the fixed 5-minute delay truth rule, descriptive test F1 was 0.974, 1.000, 
 
 ### 6.4 Emissions
 
-No numeric emissions result is available. Factor values and observed passenger diversion are absent; presenting a carbon or pollutant reduction would require assumptions not supported by this run.
+No numeric emissions result is available. Factor values and observed passenger diversion are absent; presenting a carbon or pollutant reduction would require assumptions not supported by this run. The API and dashboard scenario calculator are complete: they reject missing factors or mismatched boundaries and show all inputs, units, boundary, and sources when a user supplies a sourced scenario. No factors are prefilled.
+
+### 6.5 Separate bunching-rich scenario (24 December 2026)
+
+The frozen protocol and run `88d1eb4fc1efd6c1` are unchanged. To evaluate bunching with positive truth events, scenario `bunching` was added to `config/simulation.yaml` and evaluated on a new seed and 28-day period. The dated amendment is recorded in `../evaluation_plan.md`.
+
+| Item | Value |
+|---|---|
+| Run / scenario | `4a35f7e7c5939f78` / `bunching` |
+| Seed and period | `20261207`; 7 December 2026–3 January 2027 |
+| Split | train 7–24 December; validation 25–29 December; test 30 December–3 January |
+| Bunching injection | 45% of qualifying leading trips; delay 55–80% of headway for pairs within 60 minutes; truth rule unchanged at <=50% headway |
+| Selected ETA model | RandomForest (validation rule); test MAE 0.8372 min over 21,085 predictions |
+| Descriptive test MAE | GradientBoosting 0.6752; MovingSpeed 0.7547; RandomForest 0.8372; Ridge 1.1122; HistoricalMean 1.4805 min |
+
+| Event | Truth events (validation / test) | Selected threshold | Validation F1 | Test TP / FP / FN | Test precision | Test recall | Test F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Bunching | 94 / 59 | 50% headway | 0.957 | 55 / 0 / 4 | 1.000 | 0.932 | 0.965 |
+| Delay | 95 / 92 | 5 minutes | 0.995 | 92 / 1 / 0 | 0.989 | 1.000 | 0.995 |
+
+Bunching test F1 was 0.290 at the 33% detector threshold and 0.505 at 75% against the fixed 50% truth. The 50% threshold was selected on validation only. The injected delays are much larger than in the normal run, which explains the higher ETA errors and delay-event counts; this scenario measures detector behaviour under a controlled bunching-rich synthetic process, not BMTC bunching prevalence. Compact evidence is in [`evidence/4a35f7e7c5939f78/`](evidence/4a35f7e7c5939f78/).
 
 ## 7. Discussion
 
@@ -189,14 +209,14 @@ The project’s broader sustainability motivation remains a hypothesis, not a me
 2. **Unofficial schedule context:** the community GTFS has documented caveats; the official DULT feed and licence were not verified.
 3. **Simulator dependence:** model ranking and event scores depend on the chosen synthetic data-generating process and seed/configuration.
 4. **Route imbalance:** one route dominates the aggregate ETA sample; one route has a small test count.
-5. **Limited event evidence:** test positives are few, negative event opportunities are not defined, and no TN/specificity can be calculated.
+5. **Limited event evidence:** test positives are few, negative event opportunities are not defined, and no TN/specificity can be calculated. The separate bunching-rich run gives scored bunching results only for its controlled synthetic injection; real bunching prevalence remains unknown.
 6. **No observed passenger response:** no measured wait experience, ridership change, mode substitution, or passenger-kilometres are available.
-7. **No emissions estimate:** compatible factors and approved scenario inputs have not been populated; no CO₂e or particulate reduction is established.
+7. **No emissions estimate:** compatible factors and approved scenario inputs have not been populated; no CO₂e or particulate reduction is established. The calculator interface is complete and accepts only explicit, sourced assumptions.
 8. **No external-city or operational validation:** the run does not transfer-test to another network or to actual BMTC service.
 
 ## 9. Conclusion and next research steps
 
-The project has produced a reproducible synthetic evaluation workflow for ETA prediction and reliability-event detection on three selected BMTC route geometries. On the held-out simulation, RandomForest achieved 0.2217-minute MAE over 21,007 predictions. Corrected delay detection reached F1 0.974; bunching could not be evaluated because there were zero positive truth events under the frozen rule. The pipeline and dashboard display generated data, not live bus operations. The evidence supports a software/simulation proof of concept only.
+The project has produced a reproducible synthetic evaluation workflow for ETA prediction and reliability-event detection on three selected BMTC route geometries. On the held-out simulation, RandomForest achieved 0.2217-minute MAE over 21,007 predictions. Corrected delay detection reached F1 0.974; bunching could not be evaluated in that run because there were zero positive truth events under the frozen rule. A separate bunching-rich scenario on a new held-out period produced 59 test bunching truth events and reached bunching test F1 0.965 at the frozen threshold, with delay F1 0.995. The upgraded dashboard displays the local simulator data and the independent community live feed; it is not official BMTC operations. The evidence supports a software/simulation proof of concept only.
 
 The next research steps are to obtain and document an authorized, stable BMTC GTFS source; collect or access real vehicle-position and schedule-adherence observations for independent validation; balance route coverage; predefine event negatives and evaluate thresholds on larger held-out samples; and separately validate any emissions factors and passenger-diversion assumptions before publishing scenario outputs. The evaluation should be rerun after those data and protocol changes, with the synthetic and observed results clearly separated.
 
@@ -214,6 +234,7 @@ The next research steps are to obtain and document an authorized, stable BMTC GT
 - Citation audit: [`../citation_audit.md`](../citation_audit.md)
 - Release baseline and clean-environment instructions: [`../release_baseline.md`](../release_baseline.md)
 - Compact evidence, figures, sensitivity, and reproducibility/latency checks: [`evidence/88d1eb4fc1efd6c1/`](evidence/88d1eb4fc1efd6c1/)
+- Bunching-rich scenario run: `4a35f7e7c5939f78` (scenario `bunching`, seed 20261207, 2026-12-07 to 2027-01-03); compact evidence: [`evidence/4a35f7e7c5939f78/`](evidence/4a35f7e7c5939f78/)
 
 ## References
 

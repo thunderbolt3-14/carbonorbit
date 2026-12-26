@@ -43,6 +43,9 @@ def parser() -> argparse.ArgumentParser:
     suite.add_argument("--output-root", default="data/simulated")
     suite.add_argument("--results-dir", default="results/generated")
     suite.add_argument("--database", default="data/carbonorbit.db")
+    bunching = commands.add_parser("bunching", help="Run the bunching-rich scenario on a separate held-out period")
+    bunching.add_argument("--output-root", default="data/simulated")
+    bunching.add_argument("--results-dir", default="results/generated")
     serve = commands.add_parser("serve", help="Serve the local dashboard and JSON API")
     serve.add_argument("--database", default="data/carbonorbit.db")
     serve.add_argument("--host", default="127.0.0.1")
@@ -77,6 +80,10 @@ def main(argv: list[str] | None = None) -> int:
             robustness_path = evaluate_robustness(normal_dir, [noisy_dir, dropout_dir], args.results_dir)
             run_id = ingest_run(args.database, normal_dir, eval_dir)
             print(f"run_id={run_id}\nnormal_run={normal_dir}\nrobustness={robustness_path}\ndatabase={args.database}")
+        elif args.command == "bunching":
+            bunching_dir = simulate(config, "bunching", args.output_root)
+            bunching_eval = evaluate_run(bunching_dir, args.results_dir)
+            print(f"bunching_run={bunching_dir}\nevaluation_dir={bunching_eval}")
         return 0
     except (FileNotFoundError, ValueError, OSError) as exc:
         print(f"carbonOrbit: {exc}", file=sys.stderr)

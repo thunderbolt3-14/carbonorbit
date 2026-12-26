@@ -1,0 +1,58 @@
+{
+  "bunching_injection": {
+    "delay_fraction_of_headway": [
+      0.55,
+      0.8
+    ],
+    "max_scheduled_headway_minutes": 60.0,
+    "probability": 0.45
+  },
+  "days": 28,
+  "event_rules": {
+    "bunching_headway_ratio": 0.5,
+    "bunching_sensitivity_ratios": [
+      0.33,
+      0.75
+    ],
+    "delay_minutes": 5.0,
+    "delay_sensitivity_minutes": [
+      3.0,
+      10.0
+    ]
+  },
+  "files_sha256": {
+    "detector_alerts.csv": "11dcd847d101e93b51fe1ccdd4f9edf16a57b884522268173f14b25feed26c30",
+    "eta_labels.csv": "00f9be72786decc2c0ce99aec516817727715bf2d99c83a6dcfecc445fe449c8",
+    "event_labels.csv": "8435438055802c64ddf5a5fe28598535a726793e16dc58bedd07bd86f1ae6c4c",
+    "event_sensitivity.csv": "f38315e453727942a30dab43579854f49e53394e6807087ab515fde4d6703b41",
+    "pings.csv": "e3976d8b3587e9414c258ed6e1b5f9fda30b104432d090ddda594a5b517d7464",
+    "quality_log.csv": "081643b94777eb47cc521013ef8fbc2f660470b84ff4eec2bc056f073dbec253",
+    "stop_observations.csv": "771f9067bbc38ffb4b57023a650faf42862e34c876e071dce364140bef3dd549",
+    "stop_truth.csv": "0529f1285d744c7d05b49ed2d01eb4bdf81f2b0fc3cd9350b2194def06ba8f58"
+  },
+  "gtfs_revision": "a4702664d65bfbb37290a5f75effaa24ead1d9dd",
+  "gtfs_sha256": "812c7d472ff116024ca1e0a7ff6e28662f762ca09265da8d5c7e9f6241cf8a45",
+  "ping_interval_seconds": 30,
+  "route_ids": [
+    "BMTC:dd9ea3794c96",
+    "BMTC:6f4d45186ddd",
+    "BMTC:b202977c0fc0"
+  ],
+  "rows": {
+    "detector_alerts.csv": 896,
+    "eta_labels.csv": 118263,
+    "event_labels.csv": 922,
+    "event_sensitivity.csv": 5831,
+    "pings.csv": 118263,
+    "quality_log.csv": 3559,
+    "stop_observations.csv": 24033,
+    "stop_truth.csv": 24760
+  },
+  "run_id": "4a35f7e7c5939f78",
+  "scenario": "bunching",
+  "seed": 20261207,
+  "service_calendar_fallback": false,
+  "simulator_version": "0.1.0",
+  "start_date": "2026-12-07",
+  "timezone": "Asia/Kolkata"
+}

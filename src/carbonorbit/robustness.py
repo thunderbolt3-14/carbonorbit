@@ -10,6 +10,19 @@ import pandas as pd
 from .analytics import _event_match_metrics, _feature_frame, _historical_predict, _metrics, _sensitivity_event_metrics, _speed_predict, _load_frame, chronological_days
 
 
+def _predict_selected(selected: str, model, model_path: Path, train_validation: pd.DataFrame, target: pd.DataFrame):
+    """Apply the selected normal-run model; never substitute a different model."""
+    if selected == "HistoricalMean":
+        return _historical_predict(train_validation, target)
+    if selected == "MovingSpeed":
+        return _speed_predict(train_validation, target)
+    if model is not None:
+        return model.predict(_feature_frame(target))
+    raise FileNotFoundError(
+        f"Selected model {selected!r} needs the saved model file at {model_path}; run evaluate first"
+    )
+
+
 def evaluate_robustness(normal_run: str | Path, variant_runs: list[str | Path], output_dir: str | Path = "results/generated") -> Path:
     baseline_path = Path(normal_run)
     normal_frame = _load_frame(baseline_path)
@@ -19,7 +32,7 @@ def evaluate_robustness(normal_run: str | Path, variant_runs: list[str | Path], 
     selected = base_metrics["selection"]["selected_model"]
     model_path = metrics_path.parent / "eta_model.joblib"
     model = None
-    if model_path.is_file():
+    if model_path.is_file() and selected not in ("HistoricalMean", "MovingSpeed"):
         import joblib
         model = joblib.load(model_path)
     train_validation = pd.concat([train, validation], ignore_index=True)
@@ -28,12 +41,7 @@ def evaluate_robustness(normal_run: str | Path, variant_runs: list[str | Path], 
         variant_path = Path(raw_variant)
         variant = _load_frame(variant_path)
         _, _, variant_test = chronological_days(variant)
-        if model is not None:
-            prediction = model.predict(_feature_frame(variant_test))
-        elif selected == "HistoricalMean":
-            prediction = _historical_predict(train_validation, variant_test)
-        else:
-            prediction = _speed_predict(train_validation, variant_test)
+        prediction = _predict_selected(selected, model, model_path, train_validation, variant_test)
         variant_manifest = json.loads((variant_path / "manifest.json").read_text(encoding="utf-8"))
         name = variant_manifest["scenario"]
         variant_truth = pd.read_csv(variant_path / "event_labels.csv")
