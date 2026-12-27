@@ -1202,12 +1202,18 @@
       event.preventDefault();
       const errorBox = $("em-error");
       errorBox.style.display = "none";
+      const raw = {
+        passengers: $("em-passengers").value.trim(),
+        distance: $("em-distance").value.trim(),
+        privateFactor: $("em-private-factor").value.trim(),
+        busFactor: $("em-bus-factor").value.trim()
+      };
       const payload = {
         scenario_id: "dashboard-input",
-        diverted_passengers: Number($("em-passengers").value),
-        trip_distance_km: Number($("em-distance").value),
-        private_mode_factor_g_per_pkm: Number($("em-private-factor").value),
-        bus_factor_g_per_pkm: Number($("em-bus-factor").value),
+        diverted_passengers: Number(raw.passengers),
+        trip_distance_km: Number(raw.distance),
+        private_mode_factor_g_per_pkm: Number(raw.privateFactor),
+        bus_factor_g_per_pkm: Number(raw.busFactor),
         private_mode_boundary: $("em-boundary").value.trim(),
         bus_boundary: $("em-boundary").value.trim(),
         bus_service_case: $("em-service-case").value,
@@ -1216,9 +1222,12 @@
           bus: $("em-bus-source").value.trim()
         }
       };
-      if (!payload.diverted_passengers || !payload.trip_distance_km || !payload.private_mode_factor_g_per_pkm ||
-          Number.isNaN(payload.private_mode_factor_g_per_pkm) || Number.isNaN(payload.bus_factor_g_per_pkm) ||
-          !payload.private_mode_boundary || !payload.factor_sources.private_mode || !payload.factor_sources.bus) {
+      const values = [payload.diverted_passengers, payload.trip_distance_km, payload.private_mode_factor_g_per_pkm, payload.bus_factor_g_per_pkm];
+      const emptyNumber = raw.passengers === "" || raw.distance === "" || raw.privateFactor === "" || raw.busFactor === "";
+      const badNumber = emptyNumber || values.some(function (value) { return !Number.isFinite(value); }) ||
+        payload.diverted_passengers <= 0 || payload.trip_distance_km <= 0 ||
+        payload.private_mode_factor_g_per_pkm <= 0 || payload.bus_factor_g_per_pkm < 0;
+      if (badNumber || !payload.private_mode_boundary || !payload.factor_sources.private_mode || !payload.factor_sources.bus) {
         errorBox.textContent = "Fill in every field with valid numbers and source descriptions before calculating.";
         errorBox.style.display = "block";
         return;
