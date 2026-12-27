@@ -612,6 +612,32 @@
       const lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
       return { lat: lat, lon: lon };
     }
+    function routeLabel(routeId, shortName, longName) {
+      const short = shortName || "";
+      const long = longName || "";
+      if (short && long && long !== short) return short + " — " + long;
+      if (short) return short;
+      if (long) return long;
+      return String(routeId || "—").replace(/^BMTC(-API)?:/, "");
+    }
+    function stopLabel(stopName, stopId) {
+      if (stopName) return stopName;
+      return stopId || "—";
+    }
+    function routeNamesMap(buses) {
+      const map = {};
+      (buses || []).forEach(function (bus) {
+        if (bus.route_id && !map[bus.route_id]) {
+          map[bus.route_id] = { short: bus.route_short_name || "", long: bus.route_long_name || "" };
+        }
+      });
+      (state.routes || []).forEach(function (route) {
+        if (route.route_id && !map[route.route_id]) {
+          map[route.route_id] = { short: route.short_name || "", long: route.long_name || "" };
+        }
+      });
+      return map;
+    }
     function routeColor(routeId) {
       let hash = 0;
       for (const ch of String(routeId || "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
@@ -694,7 +720,7 @@
         body.setAttribute("r", selected ? 7.5 : 5.5);
         group.appendChild(body);
         const title = document.createElementNS(NS, "title");
-        title.textContent = (bus.bus_id || "bus") + " · " + (bus.route_id || "route") + " · " + (bus.next_stop_id || "next stop pending");
+        title.textContent = (bus.bus_id || "bus") + " · " + routeLabel(bus.route_id, bus.route_short_name, bus.route_long_name) + " · " + stopLabel(bus.next_stop_name, bus.next_stop_id || "next stop pending");
         group.appendChild(title);
         group.addEventListener("click", function (event) {
           event.stopPropagation();
@@ -838,10 +864,13 @@
       const updated = state.mode === "live"
         ? (state.feed && state.feed.feed_time_utc ? formatTime(state.feed.feed_time_utc) : formatTime(bus.timestamp_utc))
         : formatTime(bus.timestamp_utc);
+      const routeNames = routeNamesMap([bus]);
+      const routeInfo = routeNames[bus.route_id] || { short: bus.route_short_name || "", long: bus.route_long_name || "" };
+      const nextStopName = bus.next_stop_name || (prediction ? prediction.target_stop_name : "") || "";
       const rows = [
-        ["Route", bus.route_id || "—"],
+        ["Route", routeLabel(bus.route_id, routeInfo.short, routeInfo.long)],
         ["Bus ID", bus.bus_id || "—"],
-        ["Next stop", bus.next_stop_id || (prediction ? prediction.target_stop_id : "—") || "—"],
+        ["Next stop", stopLabel(nextStopName, bus.next_stop_id || (prediction ? prediction.target_stop_id : ""))],
         ["Speed", speed],
         ["Position", Number(bus.lat).toFixed(5) + ", " + Number(bus.lon).toFixed(5)],
         ["Updated", updated]
@@ -853,9 +882,11 @@
 
     function setRoutes(buses) {
       const routeIds = Array.from(new Set(buses.map(function (b) { return b.route_id; }).filter(Boolean))).sort();
+      const names = routeNamesMap(buses);
       const current = $("route").value;
       $("route").innerHTML = '<option value="">All routes</option>' + routeIds.map(function (id) {
-        return '<option value="' + escapeHtml(id) + '">' + escapeHtml(id) + '</option>';
+        const info = names[id] || { short: "", long: "" };
+        return '<option value="' + escapeHtml(id) + '" title="' + escapeHtml(id) + '">' + escapeHtml(routeLabel(id, info.short, info.long)) + '</option>';
       }).join("");
       $("route").value = routeIds.includes(current) ? current : "";
       state.routeFilter = $("route").value;
@@ -926,7 +957,8 @@
         const maxRoute = Math.max.apply(null, routes.map(function (r) { return Number(r.mae_min) || 0; })) || 1;
         routeBox.innerHTML = routes.map(function (route) {
           const width = Math.max(2, (Number(route.mae_min) || 0) / maxRoute * 100);
-          return '<div class="bar-row"><span class="bar-label" title="' + escapeHtml(route.route_id) + '">' + escapeHtml(route.route_id.replace(/^BMTC:/, "")) + '</span>' +
+          const routeText = routeLabel(route.route_id, route.route_short_name, route.route_long_name);
+          return '<div class="bar-row"><span class="bar-label" title="' + escapeHtml(routeText + " (" + route.route_id + ")") + '">' + escapeHtml(routeText) + '</span>' +
             '<span class="bar-track"><span class="bar-fill" style="display:block;width:' + width.toFixed(1) + '%"></span></span>' +
             '<span class="bar-value">' + formatNumber(route.mae_min, 3) + ' min</span></div>' +
             '<div class="chart-note" style="margin:-4px 0 2px 131px">n = ' + escapeHtml(route.count ?? "—") + ' · within 2 min ' + formatNumber(route.within_2min_pct, 1) + '%</div>';
@@ -979,9 +1011,9 @@
       $("alerts").innerHTML = alerts.slice(0, 150).map(function (alert) {
         const high = alert.type === "bunching" || Number(alert.severity) >= 10;
         const severity = alert.type === "delay" ? Number(alert.severity).toFixed(1) + " min" : (Number(alert.severity) * 100).toFixed(0) + "% headway";
-        return '<tr><td>' + escapeHtml(formatTime(alert.timestamp_utc)) + '</td><td>' + escapeHtml(alert.route_id) + '</td>' +
+        return '<tr><td>' + escapeHtml(formatTime(alert.timestamp_utc)) + '</td><td>' + escapeHtml(routeLabel(alert.route_id, alert.route_short_name, alert.route_long_name)) + '</td>' +
           '<td><span class="pill ' + (alert.type === "bunching" ? "red" : "amber") + '">' + escapeHtml(alert.type) + '</span></td>' +
-          '<td>' + escapeHtml(alert.bus_id) + '</td><td>' + escapeHtml(alert.target_stop_id || "—") + '</td>' +
+          '<td>' + escapeHtml(alert.bus_id) + '</td><td>' + escapeHtml(stopLabel(alert.target_stop_name, alert.target_stop_id)) + '</td>' +
           '<td><span class="severity-bar' + (high ? " high" : "") + '"></span>' + escapeHtml(severity) + '</td>' +
           '<td>' + escapeHtml(alert.message) + '</td></tr>';
       }).join("");
@@ -999,8 +1031,8 @@
         const rowTime = state.mode === "live" ? item.arrival_time_utc : item.timestamp_utc;
         const model = state.mode === "live" ? "GTFS-Realtime" : (item.model || "—");
         return '<tr class="clickable" data-bus="' + escapeHtml(item.bus_id || "") + '">' +
-          '<td>' + escapeHtml(formatTime(rowTime)) + '</td><td>' + escapeHtml(item.route_id || "—") + '</td>' +
-          '<td>' + escapeHtml(item.bus_id || "—") + '</td><td>' + escapeHtml(item.target_stop_id || "—") + '</td>' +
+          '<td>' + escapeHtml(formatTime(rowTime)) + '</td><td>' + escapeHtml(routeLabel(item.route_id, item.route_short_name, item.route_long_name)) + '</td>' +
+          '<td>' + escapeHtml(item.bus_id || "—") + '</td><td>' + escapeHtml(stopLabel(item.target_stop_name, item.target_stop_id)) + '</td>' +
           '<td>' + formatNumber(item.predicted_eta_min, 1) + ' min</td><td>' + escapeHtml(model) + '</td></tr>';
       }).join("");
       document.querySelectorAll("#etas tr[data-bus]").forEach(function (row) {
